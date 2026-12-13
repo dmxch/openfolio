@@ -7,6 +7,10 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Geändert
+
+- **Uptime Kuma auf Version 2 (2.5.13).** Die Linie 1.x bekommt keine Fixes mehr; 1.23.17 war ihr letztes Release und schloss eine Lücke in den Benachrichtigungsvorlagen (GHSA-vffh-c9pq-4crh). Version 2 baut beim ersten Start die Datenbank von Kuma um. Das kann bei vielen Monitoren und langer Historie Minuten bis Stunden dauern und darf nicht unterbrochen werden. Ein Zurück auf 1.x ist nicht vorgesehen. **Wer Kuma mit eigenen Monitoren nutzt:** Vor dem Update Kuma stoppen (`docker compose stop uptime-kuma`) und das Volume `uptime_kuma_data` sichern. Danach `docker compose up -d uptime-kuma` und den Umbau mit `docker compose logs -f uptime-kuma` verfolgen. Details: [Migration From v1 To v2](https://github.com/louislam/uptime-kuma/wiki/Migration-From-v1-To-v2).
+
 ### Behoben
 
 - **SARON nicht mehr jede Woche als «veraltet» markiert.** Die SNB veröffentlicht den Satz einmal pro Woche mit Werten bis zum Freitag davor. Die Karte bei den Immobilien warnte schon nach 7 Tagen und zeigte den Hinweis deshalb jedes Wochenende. Sie warnt jetzt erst nach 14 Tagen, also wenn eine Veröffentlichung der SNB fehlt. Der Zinssatz selbst war nie betroffen.
