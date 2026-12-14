@@ -25,7 +25,7 @@ name: openfolio-stage
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: openfolio-stage-db
     restart: unless-stopped
     environment:
