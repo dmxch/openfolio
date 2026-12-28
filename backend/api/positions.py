@@ -26,7 +26,7 @@ from api.auth import limiter
 from api.portfolio import invalidate_portfolio_cache
 from api.validation import MarketTicker, is_market_ticker
 from models.api_write_log import ApiWriteLog
-from services.cache_service import COINGECKO_ID_MAX_LEN, is_coingecko_id
+from services.cache_service import COINGECKO_ID_MAX_LEN, has_recent_price, is_coingecko_id
 from services.encryption_helpers import encrypt_field, decrypt_field, decrypt_and_mask_iban
 from constants.limits import MAX_POSITIONS_PER_USER, RL_HEAVY
 
@@ -684,9 +684,19 @@ async def test_price(request: Request, position_id: uuid.UUID, yfinance_ticker: 
     pos = await db.get(Position, position_id)
     if not pos or pos.user_id != user.id:
         raise HTTPException(status_code=404, detail="Position nicht gefunden")
-    result = await asyncio.to_thread(get_stock_price, yfinance_ticker)
+    # Zuerst dieselbe Frage wie der laufende Abruf. get_stock_price allein genügt
+    # nicht: Es nennt auch einen Wochen alten letzten Kurs und legt ihn im Cache ab,
+    # den sich alle Nutzer teilen.
+    recent = await has_recent_price(db, yfinance_ticker)
+    if recent is False:
+        return {
+            "ok": False,
+            "error": f"Kein aktueller Kurs für '{yfinance_ticker}' gefunden. "
+                     "Prüfe den Ticker oder wähle einen anderen Handelsplatz.",
+        }
+    result = await asyncio.to_thread(get_stock_price, yfinance_ticker) if recent else None
     if not result:
-        return {"ok": False, "error": f"Kein Kurs für '{yfinance_ticker}' gefunden"}
+        return {"ok": False, "error": "Der Kurs lässt sich gerade nicht prüfen. Versuche es später noch einmal."}
     return {"ok": True, "price": result["price"], "currency": result["currency"]}
 
 

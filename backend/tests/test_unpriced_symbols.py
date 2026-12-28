@@ -151,6 +151,43 @@ class TestPriceCheckRoute:
         assert res.status_code == 422
 
 
+class TestEditDialogTestButton:
+    PRICE = {"price": 56.3, "currency": "GBP", "change_pct": 0}
+
+    @pytest.mark.parametrize("recent, price, ok, text", [
+        (True, PRICE, True, None),
+        (False, PRICE, False, "Kein aktueller Kurs für 'DEAD.XC' gefunden"),
+        (None, PRICE, False, "gerade nicht prüfen"),
+        (True, None, False, "gerade nicht prüfen"),
+    ])
+    async def test_old_last_price_is_no_success(self, client, monkeypatch, recent, price, ok, text):
+        from api import positions
+
+        jwt = await register_and_login(client, f"test-button-{recent}-{ok}-{price is None}@example.com")
+        created = await client.post(
+            "/api/portfolio/positions", headers=auth(jwt),
+            json={"ticker": SYMBOL, "name": "Testfonds", "type": "etf", "currency": "GBP"},
+        )
+        assert created.status_code == 201, created.text
+        lookup = MagicMock(return_value=price)
+        monkeypatch.setattr(positions, "has_recent_price", AsyncMock(return_value=recent))
+        monkeypatch.setattr(positions, "get_stock_price", lookup)
+
+        res = await client.get(
+            f"/api/portfolio/positions/{created.json()['id']}/test-price",
+            params={"yfinance_ticker": SYMBOL}, headers=auth(jwt),
+        )
+
+        body = res.json()
+        assert res.status_code == 200 and body["ok"] is ok
+        if ok:
+            assert (body["price"], body["currency"]) == (56.3, "GBP")
+        else:
+            assert text in body["error"]
+        # Der alte Kurs darf nicht in den geteilten Kurs-Cache gelangen.
+        assert lookup.called is (recent is True)
+
+
 class TestSeedForNewPositions:
     @pytest.fixture
     def seeded(self, client, monkeypatch):

@@ -28,7 +28,7 @@ Ein Klick auf die Anzeige in der Seitenleiste startet einen Abruf. Das dürfen n
 
 **Schritt 2:** Öffne den Reiter «Kursdaten». Dort steht der Ticker, mit dem OpenFolio den Kurs beim Kursdaten-Anbieter sucht. Klicke auf «Testen».
 
-**Schritt 3:** Meldet OpenFolio «Kein Kurs für 'X' gefunden», stimmt der Ticker oder sein Börsensuffix nicht. Schweizer Titel enden auf .SW, britische auf .L, kanadische auf .TO. Klassen-Aktien schreibst du mit Bindestrich, zum Beispiel BRK-B.
+**Schritt 3:** Meldet OpenFolio «Kein aktueller Kurs für 'X' gefunden», stimmt der Ticker oder sein Börsensuffix nicht, oder es gibt für diesen Handelsplatz keine aktuellen Kurse. Schweizer Titel enden auf .SW, britische auf .L, kanadische auf .TO. Klassen-Aktien schreibst du mit Bindestrich, zum Beispiel BRK-B.
 
 ## Handelsplatz ohne aktuelle Kurse
 
