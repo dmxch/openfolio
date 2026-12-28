@@ -171,7 +171,10 @@ describe('TransactionCreateModal: Warnung bei Titeln ohne aktuellen Kurs', () =>
   it('warnt, sperrt das Erstellen aber nicht', async () => {
     mockApi({ hasRecentPrice: false })
     const { onSave } = await pickTicker()
-    expect(await screen.findByText(WARNING)).toBeTruthy()
+    const warning = await screen.findByText(WARNING)
+    // Vor den übrigen Feldern, sonst liegt sie auf dem Handy ausser Sicht.
+    const nextField = screen.getByLabelText('Anlageklasse')
+    expect(warning.compareDocumentPosition(nextField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Erstellen' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))

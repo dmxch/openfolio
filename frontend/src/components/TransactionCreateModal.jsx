@@ -318,6 +318,19 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
                 onChange={handleSelectItem}
                 disabled={isEdit}
               />
+              {/* Direkt beim Ticker: Am Ende des Formulars läge die Warnung auf dem Handy ausser Sicht. */}
+              <div aria-live="polite">
+                {noPriceTicker && noPriceTicker === tickerToCheck && (
+                  <div className="mt-2 flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      Für {noPriceTicker} gibt es zurzeit keinen aktuellen Kurs. Die Position zeigt dann nur den
+                      Einstandswert. Suche nach dem Namen und wähle wenn möglich einen anderen Handelsplatz, zum
+                      Beispiel .SW, .DE oder .L.
+                    </span>
+                  </div>
+                )}
+              </div>
               {isNewPosition && (
                 <p className="text-[11px] text-primary mt-1">Neue Position wird automatisch erstellt</p>
               )}
@@ -521,20 +534,6 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
               </label>
             </div>
           )}
-
-          {/* Kein aktueller Kurs */}
-          <div aria-live="polite">
-            {noPriceTicker && noPriceTicker === tickerToCheck && (
-              <div className="flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2">
-                <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                <span className="min-w-0 break-words">
-                  Für {noPriceTicker} gibt es zurzeit keinen aktuellen Kurs. OpenFolio zeigt für die Position dann nur den
-                  Einstandswert. Suche nach dem Namen und wähle wenn möglich einen anderen Handelsplatz, zum Beispiel mit
-                  der Endung .SW, .DE oder .L. Du kannst die Transaktion trotzdem erstellen.
-                </span>
-              </div>
-            )}
-          </div>
 
           {/* Error */}
           {error && (

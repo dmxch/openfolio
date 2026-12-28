@@ -94,3 +94,20 @@ describe('EditPositionModal: Modus und Preisquelle hängen zusammen (K109)', () 
     expect(screen.getByText(HINT)).toBeTruthy()
   })
 })
+
+describe('EditPositionModal: Vorschlag für die Börsenendung', () => {
+  it.each([
+    ['SHEL', 'GBP', 'SHEL.L'],
+    ['SHOP', 'CAD', 'SHOP.TO'],
+    ['SHELL.XC', 'GBP', null],
+    ['SHEL.L', 'GBP', null],
+    ['ABC.CN', 'CAD', null],
+  ])('%s in %s ergibt %s', (ticker, currency, suggestion) => {
+    render(<EditPositionModal position={{ ...STOCK_AUTO, ticker, currency }} onClose={() => {}} onSaved={() => {}} />)
+    if (suggestion) {
+      expect(screen.getByText(/Meinst du/).textContent).toContain(`Meinst du ${suggestion}?`)
+    } else {
+      expect(screen.queryByText(/Meinst du/)).toBeNull()
+    }
+  })
+})

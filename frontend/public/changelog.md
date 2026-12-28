@@ -19,6 +19,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 - **Sofort ein Kurs für neue Positionen aus Transaktionen und Orders.** Legte eine Transaktion oder eine ausgeführte Order eine neue Position an, blieb sie bis zum nächsten Abruf ohne Kurs, und die Kurshistorie fehlte. OpenFolio holt beides jetzt sofort.
 - **«Testen» im Bearbeiten-Dialog erkennt Titel ohne aktuellen Kurs.** Der Knopf meldete auch dann Erfolg, wenn der letzte Kurs Wochen alt war. Er prüft jetzt dasselbe wie der laufende Abruf.
+- **Kein Vorschlag mehr für Ticker, die schon eine Börsenendung haben.** Bei Titeln in GBP oder CAD hängte der Bearbeiten-Dialog .L oder .TO auch an Ticker wie SHELL.XC und schlug so ein Symbol vor, das es nicht gibt.
 - **Mail zu Kursproblemen unterscheidet zwei Fälle.** Die Mail an den Betreiber trennt jetzt Titel mit veraltetem Kurs von Titeln, für die gar kein Kurs gespeichert ist.
 - **SARON nicht mehr jede Woche als «veraltet» markiert.** Die SNB veröffentlicht den Satz einmal pro Woche mit Werten bis zum Freitag davor. Die Karte bei den Immobilien warnte schon nach 7 Tagen und zeigte den Hinweis deshalb jedes Wochenende. Sie warnt jetzt erst nach 14 Tagen, also wenn eine Veröffentlichung der SNB fehlt. Der Zinssatz selbst war nie betroffen.
 

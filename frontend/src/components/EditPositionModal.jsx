@@ -601,12 +601,12 @@ function StammdatenTab({ form, set, isMultiSector, sectorWeights, setSectorWeigh
         <select id="edit-pos-currency" className={selectClass} value={form.currency} onChange={(e) => set('currency', e.target.value)}>
           {['CHF','USD','EUR','CAD','GBP','JPY'].map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        {form.currency === 'CAD' && form.ticker && !form.ticker.endsWith('.TO') && !form.ticker.endsWith('.V') && (
+        {form.currency === 'CAD' && lacksExchangeSuffix(form.ticker) && (
           <p className="mt-1.5 text-[11px] text-warning">
             Kanadische Aktien handeln oft an der TSX. Meinst du {form.ticker}.TO?
           </p>
         )}
-        {form.currency === 'GBP' && form.ticker && !form.ticker.endsWith('.L') && (
+        {form.currency === 'GBP' && lacksExchangeSuffix(form.ticker) && (
           <p className="mt-1.5 text-[11px] text-warning">
             Britische Aktien handeln an der LSE. Meinst du {form.ticker}.L?
           </p>
@@ -696,6 +696,10 @@ function defaultPriceSource(form) {
   if (form.type === 'crypto') return 'coingecko'
   return 'yahoo'
 }
+
+// Nur ein Ticker ohne Endung bekommt einen Vorschlag: Aus SHELL.XC würde sonst
+// SHELL.XC.L, und dieses Symbol gibt es nicht.
+const lacksExchangeSuffix = (ticker) => !!ticker && !ticker.includes('.')
 
 function KursdatenTab({ form, set, onTestPrice, testResult, testLoading }) {
   // Edelmetall und Krypto mit CoinGecko-ID haben eine eigene Kursquelle. Sie
