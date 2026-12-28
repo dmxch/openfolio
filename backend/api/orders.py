@@ -566,7 +566,7 @@ async def fill_pending_order(
     if not order:
         raise HTTPException(status_code=404, detail="Pending Order nicht gefunden")
 
-    order, txn, _ = await _do_fill(db, user, order, data)
+    order, txn, created_position = await _do_fill(db, user, order, data)
     try:
         await db.commit()
     except Exception:
@@ -575,6 +575,11 @@ async def fill_pending_order(
 
     await db.refresh(order)
     invalidate_portfolio_cache(str(user.id))
+    # Neue Position: Kurs und Historie sofort holen, wie beim direkten Anlegen.
+    # Sonst bleibt sie bis zum nächsten Abruf-Fenster ohne Kurs und ohne Historie.
+    if created_position:
+        from services.cache_service import trigger_position_price_seed
+        trigger_position_price_seed(txn.position_id)
     trigger_snapshot_regen(user.id, txn.date)
 
     return {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Check, Loader2, Shield } from 'lucide-react'
+import { X, Check, Loader2, Shield, AlertTriangle } from 'lucide-react'
 import useEscClose from '../hooks/useEscClose'
 import useScrollLock from '../hooks/useScrollLock'
 import useFocusTrap from '../hooks/useFocusTrap'
@@ -107,6 +107,7 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
   const [error, setError] = useState(null)
   const [fxLoading, setFxLoading] = useState(false)
   const [buckets, setBuckets] = useState([])
+  const [noPriceTicker, setNoPriceTicker] = useState(null)
 
   // Buckets laden — fuer Auto-Create einer neuen Position bei unbekanntem Ticker.
   useEffect(() => {
@@ -149,12 +150,35 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
 
   // Erkannte Klasse aus der Ticker-Suche uebernehmen, aber korrigierbar halten:
   // yfinance kennt keine Anleihen-Klasse und meldet Bond-ETFs als "etf".
-  useEffect(() => {
-    if (selectedItem && !selectedItem.is_existing) {
-      const known = NEW_POSITION_TYPES.some((t) => t.value === selectedItem.type)
-      setForm((f) => ({ ...f, asset_type: known ? selectedItem.type : 'stock' }))
+  // Zusammen mit der Auswahl setzen: Ein Effekt käme einen Render zu spät, und die
+  // Kursprüfung liefe für Krypto noch mit der alten Klasse.
+  const handleSelectItem = (item) => {
+    setSelectedItem(item)
+    if (item && !item.is_existing) {
+      const known = NEW_POSITION_TYPES.some((t) => t.value === item.type)
+      setForm((f) => ({ ...f, asset_type: known ? item.type : 'stock' }))
     }
-  }, [selectedItem])
+  }
+
+  // Die Suche bietet auch Handelsplätze ohne aktuelle Kurse an. Vor dem Anlegen
+  // prüfen und warnen, aber nicht sperren. Krypto läuft nicht über das Symbol.
+  const tickerToCheck = isNewPosition && form.asset_type !== 'crypto' ? selectedItem.ticker : null
+  useEffect(() => {
+    setNoPriceTicker(null)
+    if (!tickerToCheck) return
+    let cancelled = false
+    const checkPrice = async () => {
+      try {
+        const res = await authFetch(`/api/stock/${encodeURIComponent(tickerToCheck)}/price-check`)
+        if (!res.ok || cancelled) return
+        const data = await res.json()
+        // null heisst «unbekannt»: dann keine Warnung.
+        if (!cancelled && data.has_recent_price === false) setNoPriceTicker(tickerToCheck)
+      } catch { /* Prüfung ist nur ein Hinweis */ }
+    }
+    checkPrice()
+    return () => { cancelled = true }
+  }, [tickerToCheck])
 
   // Auto-fetch FX rate when currency changes
   useEffect(() => {
@@ -291,7 +315,7 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
               <TickerAutocomplete
                 positions={positions}
                 value={selectedItem}
-                onChange={setSelectedItem}
+                onChange={handleSelectItem}
                 disabled={isEdit}
               />
               {isNewPosition && (
@@ -497,6 +521,20 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
               </label>
             </div>
           )}
+
+          {/* Kein aktueller Kurs */}
+          <div aria-live="polite">
+            {noPriceTicker && noPriceTicker === tickerToCheck && (
+              <div className="flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="min-w-0 break-words">
+                  Für {noPriceTicker} gibt es zurzeit keinen aktuellen Kurs. OpenFolio zeigt für die Position dann nur den
+                  Einstandswert. Suche nach dem Namen und wähle wenn möglich einen anderen Handelsplatz, zum Beispiel mit
+                  der Endung .SW, .DE oder .L. Du kannst die Transaktion trotzdem erstellen.
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* Error */}
           {error && (

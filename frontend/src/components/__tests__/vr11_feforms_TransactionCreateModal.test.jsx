@@ -141,3 +141,68 @@ describe('TransactionCreateModal im Erstellen-Modus', () => {
     await waitFor(() => expect(screen.getByLabelText(/FX → CHF/).value).toBe('0.8'))
   })
 })
+
+describe('TransactionCreateModal: Warnung bei Titeln ohne aktuellen Kurs', () => {
+  const WARNING = /gibt es zurzeit keinen aktuellen Kurs/
+
+  function mockApi({ hasRecentPrice, type = 'etf', fail = false }) {
+    authFetch.mockImplementation(async (url) => {
+      if (url.includes('/api/stock/search')) {
+        return { ok: true, json: async () => [{ ticker: 'DEAD.XC', name: 'Testfonds', type, currency: null, is_existing: false }] }
+      }
+      if (url.includes('/price-check')) {
+        if (fail) throw new Error('offline')
+        return { ok: true, json: async () => ({ ticker: 'DEAD.XC', has_recent_price: hasRecentPrice }) }
+      }
+      return { ok: true, json: async () => ({ buckets: [] }) }
+    })
+  }
+
+  const priceChecks = () => authFetch.mock.calls.filter(([url]) => url.includes('/price-check'))
+
+  async function pickTicker() {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TransactionCreateModal positions={[]} onSave={onSave} onClose={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(/Ticker \/ Position/), { target: { value: 'dead' } })
+    fireEvent.click(await screen.findByText('Testfonds'))
+    return { onSave }
+  }
+
+  it('warnt, sperrt das Erstellen aber nicht', async () => {
+    mockApi({ hasRecentPrice: false })
+    const { onSave } = await pickTicker()
+    expect(await screen.findByText(WARNING)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erstellen' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+  })
+
+  it('nimmt die Warnung zurück, wenn der Nutzer die Auswahl ändert', async () => {
+    mockApi({ hasRecentPrice: false })
+    await pickTicker()
+    await screen.findByText(WARNING)
+    fireEvent.change(screen.getByLabelText(/Ticker \/ Position/), { target: { value: 'x' } })
+    await waitFor(() => expect(screen.queryByText(WARNING)).toBeNull())
+  })
+
+  it.each([
+    ['aktuellem Kurs', { hasRecentPrice: true }],
+    ['unbekanntem Ergebnis', { hasRecentPrice: null }],
+    ['fehlgeschlagener Prüfung', { fail: true }],
+  ])('bleibt still bei %s', async (_name, options) => {
+    mockApi(options)
+    await pickTicker()
+    await waitFor(() => expect(priceChecks()).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByText(WARNING)).toBeNull()
+  })
+
+  it('prüft Krypto nicht über das Yahoo-Symbol', async () => {
+    mockApi({ hasRecentPrice: false, type: 'crypto' })
+    await pickTicker()
+    await waitFor(() => expect(screen.getByLabelText('Anlageklasse').value).toBe('crypto'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(priceChecks()).toHaveLength(0)
+    expect(screen.queryByText(WARNING)).toBeNull()
+  })
+})

@@ -148,7 +148,17 @@ async def check_price_staleness(db: AsyncSession, today: date | None = None) -> 
     }
 
 
-def _build_alert_html(report: dict) -> str:
+def _split_stale(report: dict) -> tuple[list[dict], list[dict]]:
+    """(veraltet, ohne gespeicherten Kurs): zwei Ursachen, zwei Abschnitte in der Mail."""
+    outdated = [s for s in report["stale"] if s["latest"] is not None]
+    missing = [s for s in report["stale"] if s["latest"] is None]
+    return outdated, missing
+
+
+_TH = "padding:6px 12px;border:1px solid #333;background:#0f0f23;"
+
+
+def _ticker_table(entries: list[dict]) -> str:
     # Die Ticker stammen aus Positionen und Watchlists aller Nutzer, die Mail
     # geht an den Betreiber — ohne Escaping schleust ein Nutzer dort HTML ein.
     rows = "".join(
@@ -160,8 +170,22 @@ def _build_alert_html(report: dict) -> str:
         f'<td style="padding:6px 12px;border:1px solid #333;text-align:right;">'
         f'{"—" if s["days_stale"] is None else str(s["days_stale"]) + " Tage"}</td>'
         f'</tr>'
-        for s in report["stale"]
+        for s in entries
     )
+    return f"""
+      <table style="border-collapse:collapse;margin:16px 0;">
+        <thead><tr>
+          <th style="{_TH}">yfinance-Ticker</th>
+          <th style="{_TH}">Position</th>
+          <th style="{_TH}">Letzter Kurs</th>
+          <th style="{_TH}">Alter</th>
+        </tr></thead>
+        <tbody>{rows}</tbody>
+      </table>"""
+
+
+def _build_alert_html(report: dict) -> str:
+    outdated, missing = _split_stale(report)
     outage = ""
     if report.get("feed_outage"):
         outage = (
@@ -170,28 +194,30 @@ def _build_alert_html(report: dict) -> str:
             f'{report["feed_lag_days"]} Tage alt (Stand {report["reference_date"]}). '
             f'Prüfe den Worker und den Yahoo-Abruf.</p>'
         )
+    sections = ""
+    if outdated:
+        sections += f"""
+      <h3 style="color:#e0e0e0;margin-bottom:0;">Kurs veraltet ({len(outdated)})</h3>
+      <p style="line-height:1.6;">
+        Der letzte gespeicherte Kurs liegt mehr als {STALE_THRESHOLD_DAYS} Tage hinter dem
+        frischesten Ticker (Stand <b>{report["reference_date"]}</b>). Wahrscheinlichste
+        Ursache: Das yfinance-Symbol wurde umbenannt oder delisted (z.B. Titel-Umwandlung).
+        Bis das behoben ist, laufen Performance, MRS und Score auf einem eingefrorenen Preis.
+      </p>{_ticker_table(outdated)}"""
+    if missing:
+        sections += f"""
+      <h3 style="color:#e0e0e0;margin-bottom:0;">Kein Kurs gespeichert ({len(missing)})</h3>
+      <p style="line-height:1.6;">
+        Für diese Ticker liegt kein einziger Kurs vor. Wahrscheinlichste Ursache: Yahoo
+        liefert für das gewählte Symbol keine aktuellen Tageskurse, etwa bei einem
+        Handelsplatz mit wenig Handel. Meist hilft das Symbol eines anderen
+        Handelsplatzes. Bis dahin zeigt eine Position ihren Einstandswert statt des Marktwerts.
+      </p>{_ticker_table(missing)}"""
     return f"""
     <div style="background:#1a1a2e;color:#e0e0e0;padding:32px;font-family:sans-serif;max-width:760px;margin:0 auto;border-radius:12px;">
-      <h2 style="color:#F59E0B;margin-top:0;">OpenFolio: Kurse veraltet</h2>
+      <h2 style="color:#F59E0B;margin-top:0;">OpenFolio: Kurse fehlen oder sind veraltet</h2>
       {outage}
-      <p style="line-height:1.6;">
-        Der tägliche Staleness-Check hat <b>{report["stale_count"]}</b> aktive Position(en)
-        gefunden, deren letzter zwischengespeicherter Kurs gegenüber dem frischesten
-        Ticker (Stand <b>{report["reference_date"]}</b>) mehr als
-        {STALE_THRESHOLD_DAYS} Tage zurückliegt. Wahrscheinlichste Ursache: das
-        yfinance-Symbol wurde umbenannt oder delisted (z.B. Titel-Umwandlung).
-        Bis das behoben ist, laufen Performance, MRS und Score dieser Position auf
-        einem eingefrorenen Preis.
-      </p>
-      <table style="border-collapse:collapse;margin:16px 0;">
-        <thead><tr>
-          <th style="padding:6px 12px;border:1px solid #333;background:#0f0f23;">yfinance-Ticker</th>
-          <th style="padding:6px 12px;border:1px solid #333;background:#0f0f23;">Position</th>
-          <th style="padding:6px 12px;border:1px solid #333;background:#0f0f23;">Letzter Kurs</th>
-          <th style="padding:6px 12px;border:1px solid #333;background:#0f0f23;">Alter</th>
-        </tr></thead>
-        <tbody>{rows}</tbody>
-      </table>
+      {sections}
       <p style="color:#9ca3af;font-size:13px;line-height:1.5;">
         Überwachte Ticker total: {report["total_monitored"]}.
         Quelle: <code>backend/services/price_staleness_service.py</code>.
@@ -249,7 +275,13 @@ async def run_staleness_check_with_alert(db: AsyncSession) -> dict:
     if report.get("feed_outage"):
         subject = f"OpenFolio: Kurs-Feed steht seit {report['feed_lag_days']} Tagen"
     else:
-        subject = f"OpenFolio: {report['stale_count']} Position(en) mit veraltetem Kurs"
+        outdated, missing = _split_stale(report)
+        parts = []
+        if outdated:
+            parts.append(f"{len(outdated)} Ticker mit veraltetem Kurs")
+        if missing:
+            parts.append(f"{len(missing)} Ticker ohne Kurs")
+        subject = "OpenFolio: " + ", ".join(parts)
     sent = await send_email(
         to=recipient,
         subject=subject,

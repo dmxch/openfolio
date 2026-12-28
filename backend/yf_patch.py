@@ -50,6 +50,7 @@ logging.getLogger("yfinance").setLevel(logging.WARNING)
 
 import yfinance as yf  # noqa: E402
 import yfinance.data as yfdata  # noqa: E402
+from yfinance.exceptions import YFPricesMissingError  # noqa: E402
 
 if hasattr(yfdata.YfData, "_instances"):
     yfdata.YfData._instances = {}
@@ -233,6 +234,29 @@ def yf_fast_info(ticker: str, fields: Iterable[str]) -> dict[str, Any]:
     with _ticker_locked():
         fast_info = yf.Ticker(ticker).fast_info
         return {field: getattr(fast_info, field, None) for field in fields}
+
+
+def yf_history_strict(ticker: str, period: str, timeout: float = 10) -> pd.DataFrame:
+    """Tageskurse eines Symbols; unterscheidet «keine Kurse» von «Abruf gescheitert».
+
+    ``yf_download`` liefert in beiden Faellen einen leeren Frame, weil yfinance
+    dort jeden Fehler abfaengt. Hier heisst ein leerer Frame: Yahoo hat
+    geantwortet und fuehrt fuer den Zeitraum keine Kurse. Rate-Limit, Netz- und
+    Serverfehler werfen.
+
+    Blocking — only call via yf_to_thread() from async context.
+    """
+    _require_symbol(ticker)
+    with _ticker_locked():
+        try:
+            return yf.Ticker(ticker).history(period=period, timeout=timeout, raise_errors=True)
+        except YFPricesMissingError as exc:
+            # yfinance nutzt dieselbe Ausnahme fuer Fehlerantworten von Yahoo und
+            # haengt dann «Yahoo status_code» oder «Yahoo error» an. «No data found»
+            # ist davon die einzige Aussage ueber das Symbol selbst.
+            if "Yahoo" in exc.debug_info and "No data found" not in exc.debug_info:
+                raise
+            return pd.DataFrame()
 
 
 def yf_search(query: str, **kwargs):

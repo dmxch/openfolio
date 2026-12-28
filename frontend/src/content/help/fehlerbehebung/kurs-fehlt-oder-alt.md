@@ -10,7 +10,7 @@ Zeigt eine Position keinen oder einen alten Kurs, liegt es am Abruf-Zeitplan, an
 
 ## Wann OpenFolio Kurse abruft
 
-Ein Hintergrundprozess holt die Kurse täglich um 07:00 Uhr (Zürcher Zeit). Montag bis Freitag zwischen 08:00 und 23:00 Uhr wiederholt er den Abruf jede Minute. Ausserhalb dieser Zeiten, also abends, nachts und am Wochenende, läuft nur der Abruf um 07:00 Uhr. Dazwischen zeigt OpenFolio den zuletzt gespeicherten Kurs, solange er höchstens 5 Tage alt ist. Für neue Positionen aus einem Import holt OpenFolio sofort einen Kurs.
+Ein Hintergrundprozess holt die Kurse täglich um 07:00 Uhr (Zürcher Zeit). Montag bis Freitag zwischen 08:00 und 23:00 Uhr wiederholt er den Abruf jede Minute. Ausserhalb dieser Zeiten, also abends, nachts und am Wochenende, läuft nur der Abruf um 07:00 Uhr. Dazwischen zeigt OpenFolio den zuletzt gespeicherten Kurs, solange er höchstens 5 Tage alt ist. Für neue Positionen holt OpenFolio sofort einen Kurs, egal ob du sie importierst, von Hand anlegst oder mit einer Transaktion erstellst.
 
 ## Woran du einen alten Kurs erkennst
 
@@ -29,5 +29,9 @@ Ein Klick auf die Anzeige in der Seitenleiste startet einen Abruf. Das dürfen n
 **Schritt 2:** Öffne den Reiter «Kursdaten». Dort steht der Ticker, mit dem OpenFolio den Kurs beim Kursdaten-Anbieter sucht. Klicke auf «Testen».
 
 **Schritt 3:** Meldet OpenFolio «Kein Kurs für 'X' gefunden», stimmt der Ticker oder sein Börsensuffix nicht. Schweizer Titel enden auf .SW, britische auf .L, kanadische auf .TO. Klassen-Aktien schreibst du mit Bindestrich, zum Beispiel BRK-B.
+
+## Handelsplatz ohne aktuelle Kurse
+
+Die Ticker-Suche zeigt auch Handelsplätze, für die es kaum Kurse gibt, zum Beispiel mit der Endung .XC oder .SG. Wählst du beim Erfassen einer Transaktion ein solches Symbol, warnt dich OpenFolio. Suche dann nach dem Namen des Titels und wähle einen anderen Handelsplatz. Achte darauf, dass Kurs und Währung zu deinem Kauf passen.
 
 Willst du den Kurs selbst pflegen, stelle «Pricing-Modus» und «Preisquelle» auf «manual» und trage den «Manuellen Kurs» ein. Zu Krypto und Edelmetallen: [Crypto](#crypto) und [Edelmetalle](#edelmetalle).

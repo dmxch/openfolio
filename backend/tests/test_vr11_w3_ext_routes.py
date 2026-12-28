@@ -734,9 +734,11 @@ _TICKER_READ_ROUTES = [
 # Teuer (Yahoo je Aufruf): Wert des internen Zwillings.
 _HEAVY_PATH_ROUTES = ["position_dividends_external", "market_sector_scores_external"]
 # Bewusst beim Standard: kleine Wertemenge (Währungen), ein Scan zur selben
-# Zeit, und der Drill-down ruft TradingView (interner Zwilling: 30/minute).
+# Zeit, der Drill-down ruft TradingView (interner Zwilling: 30/minute), und die
+# Kursprüfung fragt je neuem Symbol Yahoo, wie /stock/search.
 _DEFAULT_PATH_ROUTES = [
     "market_fx_external", "screening_scan_progress_external", "market_industry_members",
+    "stock_price_check_external",
 ]
 
 
@@ -845,6 +847,7 @@ class TestAnnotatedTrap:
             ("GET", "/analysis/levels/{ticker}", "ticker"),
             ("GET", "/analysis/reversal/{ticker}", "ticker"),
             ("GET", "/stock/{ticker}/profile", "ticker"),
+            ("GET", "/stock/{ticker}/price-check", "ticker"),
             ("PUT", "/etf-sectors/{ticker}", "ticker"),
             ("PUT", "/analysis/resistance/{ticker}", "ticker"),
             ("GET", "/market/fx/{from_currency}", "from_currency"),

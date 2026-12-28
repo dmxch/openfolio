@@ -431,6 +431,12 @@ async def create_transaction_core(
         except Exception as e:
             logger.warning(f"Auto-assign industries failed for {pos.ticker}: {e}")
 
+    # Neue Position: Kurs und Historie sofort holen, wie beim direkten Anlegen.
+    # Sonst bleibt sie bis zum nächsten Abruf-Fenster ohne Kurs und ohne Historie.
+    if created_position:
+        from services.cache_service import trigger_position_price_seed
+        trigger_position_price_seed(txn.position_id)
+
     trigger_snapshot_regen(user.id, txn.date)
 
     # Dividenden-Tracker Hook 1: best-effort Auto-Match einer offenen

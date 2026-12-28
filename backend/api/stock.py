@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import limiter
 from api.validation import MarketTicker, is_market_ticker
 from auth import get_current_user
-from constants.limits import RL_TICKER_READ
+from constants.limits import RL_SEARCH, RL_TICKER_READ
 from db import get_db
 from models.position import Position
 from models.user import User
+from services.cache_service import has_recent_price
 from services.stock_service import get_company_profile
 from yf_patch import yf_to_thread
 
@@ -114,6 +115,19 @@ async def search_ticker(
             logger.warning(f"yfinance search failed for {query}: {e}", exc_info=True)
 
     return results
+
+
+@router.get("/{ticker}/price-check")
+@limiter.limit(RL_SEARCH)
+async def price_check(
+    request: Request,
+    ticker: MarketTicker,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Meldet, ob es für das Symbol einen aktuellen Tageskurs gibt (null = unbekannt)."""
+    symbol = ticker.upper()
+    return {"ticker": symbol, "has_recent_price": await has_recent_price(db, symbol)}
 
 
 @router.get("/{ticker}/profile")

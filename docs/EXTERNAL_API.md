@@ -162,9 +162,9 @@ Die teuren Aktionen haben dieselben Werte wie im UI. `GET /health` läuft ohne
 Token und zählt je Client-Adresse (`240/minute`). Externe Konsumenten sollten
 Antworten cachen.
 
-Drei Lese-Routen mit Pfadparameter bleiben beim Standard `30/minute`:
-`GET /market/fx/{from}`, `GET /market/industries/{slug}/members` und
-`GET /screening/scan/{scan_id}/progress`. Wer über Ticker oder IDs iteriert,
+Vier Lese-Routen mit Pfadparameter bleiben beim Standard `30/minute`:
+`GET /market/fx/{from}`, `GET /market/industries/{slug}/members`,
+`GET /stock/{ticker}/price-check` und `GET /screening/scan/{scan_id}/progress`. Wer über Ticker oder IDs iteriert,
 plant mit dem Budget der Route, nicht mit einem Budget je Wert.
 
 Die Zähler liegen in Redis. Antwortet Redis nicht, zählt jeder Server-Prozess
@@ -181,7 +181,7 @@ Das gilt auch für einen Body, der kein JSON-Objekt ist.
 
 | Eingabe | Regel |
 |---|---|
-| Ticker, der an Yahoo geht | Ein einzelnes Symbol aus Buchstaben, Ziffern und `. ^ = & _ -`, höchstens 30 Zeichen. Gilt für `{ticker}` in `/analysis/*` und `/stock/{ticker}/profile`, für `PUT /etf-sectors/{ticker}` (dort höchstens 20 Zeichen), für `ticker` in `POST /watchlist`, für `yfinance_ticker` und für `ticker` von Positionen der Typen `stock`, `etf`, `bond` und `crypto`. Positionen anderer Typen tragen Freitext. |
+| Ticker, der an Yahoo geht | Ein einzelnes Symbol aus Buchstaben, Ziffern und `. ^ = & _ -`, höchstens 30 Zeichen. Gilt für `{ticker}` in `/analysis/*`, `/stock/{ticker}/profile` und `/stock/{ticker}/price-check`, für `PUT /etf-sectors/{ticker}` (dort höchstens 20 Zeichen), für `ticker` in `POST /watchlist`, für `yfinance_ticker` und für `ticker` von Positionen der Typen `stock`, `etf`, `bond` und `crypto`. Positionen anderer Typen tragen Freitext. |
 | Ticker einer Pending Order | `POST /pending-orders` nimmt ein Symbol nach dem Muster oben an. Die Route nimmt auch den Ticker einer bestehenden Position des Users an, zum Beispiel `BRK B` aus einem IBKR-Import. Der Server entfernt Leerraum am Rand und vergleicht in Grossbuchstaben. Höchstens 30 Zeichen. Ein Wert, der weder Symbol noch Ticker einer eigenen Position ist, ergibt `422` mit einem Text in `detail` statt der Feldangabe. |
 | Ticker einer neuen Position | `POST /transactions` mit `ticker` legt eine Position der Typen `stock`, `etf`, `bond` und `crypto` nur an, wenn `ticker` das Muster oben erfüllt (`BRK B` ergibt `422`). `POST /import/confirm` ist die Ausnahme: dort bleibt der Ticker der Broker-Datei erhalten, siehe „Import: Grenzen und Ablehnungen“. |
 | `coingecko_id` | Nur bei `type: "crypto"`. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 57 Zeichen (Beispiel `bitcoin`). Ein leerer String wird als `null` gespeichert, ebenso bei `yfinance_ticker`. Der Import verwirft die ID bei jedem anderen Typ. |
@@ -288,6 +288,7 @@ Der Wertfehler am Rand skaliert also **nicht** mit der Datumslücke. Ein Tag Ver
 | GET | `/market/real-estate` | Immobilien-Markt-Benchmark (Schweizer Indizes) |
 | GET | `/market/crypto-metrics` | Krypto-Metriken (BTC-Dominance, F&G, Halving, DXY, BTC-ATH-Distanz), 15 min gecacht. Fällt eine Quelle aus, fehlen ihre Felder in der Antwort, und das unvollständige Ergebnis gilt nur 60 s |
 | GET | `/stock/search?q=...` | Ticker-Suche: zuerst eigene Positionen, dann yfinance |
+| GET | `/stock/{ticker}/price-check` | Prüft, ob es für das Symbol einen Tageskurs aus den letzten 5 Tagen gibt: `{"ticker": "VFEM.SW", "has_recent_price": true}`. `false`: OpenFolio kann den Titel unter diesem Symbol zurzeit nicht bewerten. `null`: Die Prüfung ist fehlgeschlagen |
 | GET | `/stock/{ticker}/profile` | Company-Profil (Sector/Industry/MCap/Margins) |
 | GET | `/etf-sectors/{ticker}` | User-spezifische Sektor-Gewichtungen für Multi-Sektor-ETFs |
 | GET | `/watchlist` | Watchlist mit Preisen, Tags, Alert-Counts. **`notes` + `notes_last_api_*` Marker werden immer ausgeliefert** (Provenienz für Sync) |

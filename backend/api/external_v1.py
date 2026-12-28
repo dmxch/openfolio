@@ -2004,7 +2004,7 @@ async def fill_pending_order_external(
     from services.snapshot_trigger import trigger_snapshot_regen
 
     internal_data = _to_internal(PendingOrderFill, data.model_dump())
-    order, txn, _ = await _do_fill(db, user, order, internal_data)
+    order, txn, created_position = await _do_fill(db, user, order, internal_data)
 
     token = getattr(request.state, "api_token", None)
     db.add(
@@ -2024,6 +2024,11 @@ async def fill_pending_order_external(
 
     await db.refresh(order)
     invalidate_portfolio_cache(str(user.id))
+    # Neue Position: Kurs und Historie sofort holen, wie beim direkten Anlegen.
+    # Sonst bleibt sie bis zum nächsten Abruf-Fenster ohne Kurs und ohne Historie.
+    if created_position:
+        from services.cache_service import trigger_position_price_seed
+        trigger_position_price_seed(txn.position_id)
     trigger_snapshot_regen(user.id, txn.date)
 
     return {
@@ -3928,6 +3933,20 @@ async def stock_search_external(
             logger.warning(f"yfinance search failed for {query}: {e}")
 
     return results
+
+
+@router.get("/stock/{ticker}/price-check")
+@ext_limit()  # Yahoo-Abruf je neuem Symbol, wie /stock/search
+async def stock_price_check_external(
+    request: Request,
+    ticker: MarketTicker,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_api_user),
+) -> dict:
+    """Meldet, ob es für das Symbol einen aktuellen Tageskurs gibt (null = unbekannt)."""
+    from services.cache_service import has_recent_price
+    symbol = ticker.upper()
+    return {"ticker": symbol, "has_recent_price": await has_recent_price(db, symbol)}
 
 
 @router.get("/stock/{ticker}/profile")

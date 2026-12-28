@@ -10,7 +10,7 @@ from typing import Callable
 
 import pandas as pd
 import yfinance as yf
-from yf_patch import yf_download, yf_quote_currency
+from yf_patch import yf_download, yf_history_strict, yf_quote_currency, yf_to_thread
 from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -418,6 +418,11 @@ async def collect_all_tickers(db: AsyncSession) -> dict:
     }
 
 
+# Zeitraum des laufenden Kursabrufs. Hat ein Titel darin keinen Tageskurs,
+# bekommt er keinen Kurs, auch wenn Yahoo ältere Kurse kennt.
+_YAHOO_REFRESH_PERIOD = "5d"
+
+
 def _download_yahoo_batch(tickers: list[str]) -> dict:
     """Download prices for all yahoo tickers in one batch. Runs in thread."""
     # Nur geprüfte Symbole und als Liste: yfinance zerlegt eine Zeichenkette an
@@ -429,7 +434,7 @@ def _download_yahoo_batch(tickers: list[str]) -> dict:
     results = {}
 
     try:
-        data = yf_download(all_tickers, period="5d", progress=False, group_by="ticker")
+        data = yf_download(all_tickers, period=_YAHOO_REFRESH_PERIOD, progress=False, group_by="ticker")
         if data.empty:
             return results
 
@@ -675,6 +680,56 @@ async def _run_with_timeout(coro, timeout: int, label: str):
         return await asyncio.wait_for(coro, timeout=timeout)
     except asyncio.TimeoutError:
         raise TimeoutError(f"{label} timed out after {timeout}s")
+
+
+_RECENT_PRICE_MAX_AGE = timedelta(days=5)
+_RECENT_PRICE_TIMEOUT_S = 15.0
+# Ein leeres Ergebnis gilt nur kurz: der nächste Handelstag kann es ändern.
+_RECENT_PRICE_TTL_OK_S = 600
+_RECENT_PRICE_TTL_EMPTY_S = 60
+
+
+def _yahoo_has_recent_close(ticker: str) -> bool:
+    """True, wenn Yahoo im Zeitraum des laufenden Abrufs einen Tageskurs liefert. Blocking."""
+    data = yf_history_strict(ticker, _YAHOO_REFRESH_PERIOD)
+    if data.empty:
+        return False
+    return any(_is_valid_price(value) and value > 0 for value in data["Close"].dropna())
+
+
+async def has_recent_price(db: AsyncSession, ticker: str) -> bool | None:
+    """Prüft, ob der laufende Kursabruf für dieses Yahoo-Symbol einen Kurs fände.
+
+    Die Symbolsuche bietet auch Handelsplätze an, auf denen ein Titel kaum
+    gehandelt wird. ``fast_info`` nennt dort noch den letzten Kurs, der Abruf
+    findet aber keinen Tageskurs. Deshalb fragt die Prüfung denselben Zeitraum ab
+    wie der Abruf. None = unbekannt (Yahoo-Fehler oder Frist abgelaufen).
+
+    Rollt ``db`` vor dem Yahoo-Abruf zurück und gibt so die Verbindung frei: nur
+    mit einer Session ohne offene Änderungen aufrufen.
+    """
+    key = f"recent_price:{ticker}"
+    known = cache.get(key)
+    if known is not None:
+        return bool(known)
+    latest = await db.scalar(
+        select(PriceCache.date)
+        .where(PriceCache.ticker == ticker, PriceCache.date >= date.today() - _RECENT_PRICE_MAX_AGE)
+        .limit(1)
+    )
+    # Der Abruf dauert bis zu 15 s. So lange soll keine Verbindung aus dem Pool warten.
+    await db.rollback()
+    if latest is not None:
+        return True
+    try:
+        found = await asyncio.wait_for(
+            yf_to_thread(_yahoo_has_recent_close, ticker), timeout=_RECENT_PRICE_TIMEOUT_S
+        )
+    except Exception:
+        logger.warning("Recent price check failed for %s", ticker, exc_info=True)
+        return None
+    cache.set(key, found, ttl=_RECENT_PRICE_TTL_OK_S if found else _RECENT_PRICE_TTL_EMPTY_S)
+    return found
 
 
 async def seed_position_price(db: AsyncSession, pos: Position) -> bool:
