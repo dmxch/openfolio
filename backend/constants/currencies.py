@@ -44,3 +44,20 @@ ISO_4217_CODES: frozenset[str] = frozenset({
     "YER",
     "ZAR", "ZMW", "ZWG",
 })
+
+
+# Yahoo-Endungen der britischen Handelsplätze: LSE, LSE International, Cboe UK, Aquis.
+# Nur hier kommen Kurse in Pence vor. Die Endung sagt nicht, OB ein Titel in Pence
+# notiert (SHELL.XC in Pence, EIMI.L in USD), sondern nur, bei
+# welchen Tickern die Notierungswährung abgefragt werden muss.
+_PENCE_VENUE_SUFFIXES = (".L", ".IL", ".XC", ".AQ")
+
+
+def may_quote_in_pence(ticker: str) -> bool:
+    """True, wenn die Notierungswährung vor jeder Bewertung abzufragen ist."""
+    return ticker.endswith(_PENCE_VENUE_SUFFIXES)
+
+
+def is_pence(currency: str | None) -> bool:
+    """True für Yahoos Pence-Codes. Nur die Schreibweise trennt GBp (Pence) von GBP (Pfund)."""
+    return bool(currency) and (currency == "GBp" or currency.upper() == "GBX")

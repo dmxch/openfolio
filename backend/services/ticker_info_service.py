@@ -7,17 +7,9 @@ nicht als Router-zu-Router-Import).
 import logging
 
 from api.validation import is_iso_currency
+from constants.currencies import is_pence, may_quote_in_pence
 
 logger = logging.getLogger(__name__)
-
-
-def _pence_divisor_applies(ticker: str) -> bool:
-    """True, wenn ``cache_service._pence_divisor`` Pence-Kurse dieses Tickers teilt.
-
-    Dieselbe Bedingung wie dort (Endung ``.L``). Wer sie dort ändert, zieht sie
-    hier nach; ``test_vr11_w5_yf_regressions`` hält beide Stellen zusammen.
-    """
-    return ticker.endswith(".L")
 
 
 def _normalize_currency(raw: object, ticker: str) -> str | None:
@@ -35,9 +27,8 @@ def _normalize_currency(raw: object, ticker: str) -> str | None:
     if not isinstance(raw, str):
         return None
     raw = raw.strip()
-    # Vor upper() prüfen: nur die Schreibweise unterscheidet Pence (GBp) von Pfund (GBP).
-    if raw == "GBp" or raw.upper() == "GBX":
-        return "GBP" if _pence_divisor_applies(ticker) else None
+    if is_pence(raw):
+        return "GBP" if may_quote_in_pence(ticker) else None
     code = raw.upper()
     return code if is_iso_currency(code) or code == "CNH" else None
 

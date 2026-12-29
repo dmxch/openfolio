@@ -533,13 +533,14 @@ async def test_k079_never_priced_depot_still_regenerates(db, monkeypatch):
 # --- K131 -------------------------------------------------------------------
 
 
-async def test_k131_pence_check_runs_in_a_thread(db, monkeypatch):
-    """.L-Position ohne Kauf: die Notierungswährung kommt von Yahoo (bei kaltem
+@pytest.mark.parametrize("symbol", ["VUSA.L", "SHELL.XC"])
+async def test_k131_pence_check_runs_in_a_thread(db, monkeypatch, symbol):
+    """Position an einem britischen Handelsplatz ohne Kauf: die Notierungswährung kommt von Yahoo (bei kaltem
     Cache ein blockierender Abruf) und darf nicht auf dem Event-Loop laufen."""
     user, bucket = await _user_with_bucket(db)
     anchor = await _position(db, user, bucket, ticker="AAA")
     db.add(_buy(user, anchor, date.today() - timedelta(days=10), 10, 100, 1000))
-    await _position(db, user, bucket, ticker="VUSA.L", shares="5", cost="400", currency="GBP")
+    await _position(db, user, bucket, ticker=symbol, shares="5", cost="400", currency="GBP")
     await db.commit()
 
     loop_thread = threading.get_ident()
@@ -552,7 +553,7 @@ async def test_k131_pence_check_runs_in_a_thread(db, monkeypatch):
     monkeypatch.setattr("services.cache_service._quote_currency", fake_quote_currency)
     monkeypatch.setattr(
         "services.snapshot_service.yf_download",
-        _fake_yf({"AAA": 100.0, "VUSA.L": 8000.0, "GBPCHF=X": 1.1}),
+        _fake_yf({"AAA": 100.0, symbol: 8000.0, "GBPCHF=X": 1.1}),
     )
     monkeypatch.setattr("services.utils.get_fx_rates_batch", lambda: {"GBP": 1.1})
 
@@ -561,8 +562,37 @@ async def test_k131_pence_check_runs_in_a_thread(db, monkeypatch):
     assert "error" not in result
     assert seen_threads and all(t != loop_thread for t in seen_threads)
     snaps = await _snapshots(db, user.id)
-    # AAA 10 x 100 + VUSA.L 5 x (8000 Pence / 100) x 1.1 = 1000 + 440
+    # AAA 10 x 100 + Pence-Titel 5 x (8000 Pence / 100) x 1.1 = 1000 + 440
     assert float(snaps[-1].total_value_chf) == pytest.approx(1440.0, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "symbol, quote, close, buy_price, expected",
+    [
+        ("SHELL.XC", "GBp", 3800.0, 3800, 380.0),  # Kauf in Pence gebucht
+        ("SHELL.XC", "GBp", 3800.0, 38, 380.0),
+        ("FUND.XC", "GBP", 56.0, 1, 560.0),  # Platzhalterpreis, Kurs in Pfund
+        ("SMSN.IL", "USD", 100.0, 1, 1000.0),
+    ],
+)
+async def test_regen_asks_the_quote_currency_not_the_buy_price(
+    db, monkeypatch, symbol, quote, close, buy_price, expected
+):
+    """Ausserhalb von .L entscheidet Yahoos Notierungswährung, nicht das
+    Verhältnis zwischen Kurs und Kaufpreis."""
+    user, bucket = await _user_with_bucket(db)
+    pos = await _position(db, user, bucket, ticker=symbol)
+    db.add(_buy(user, pos, date.today() - timedelta(days=10), 10, buy_price, 10 * buy_price))
+    await db.commit()
+    monkeypatch.setattr("services.cache_service._quote_currency", lambda ticker: quote)
+    monkeypatch.setattr("services.snapshot_service.yf_download", _fake_yf({symbol: close}))
+    monkeypatch.setattr("services.utils.get_fx_rates_batch", lambda: {})
+
+    result = await regenerate_snapshots(db, user.id)
+
+    assert "error" not in result
+    snaps = await _snapshots(db, user.id)
+    assert float(snaps[-1].total_value_chf) == pytest.approx(expected, abs=0.01)
 
 
 # --- K080 -------------------------------------------------------------------

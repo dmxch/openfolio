@@ -2779,6 +2779,13 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
+### Unveröffentlicht — Pence-Titel weiterer britischer Handelsplätze
+
+- **Kurse in Pfund statt Pence:** Notiert ein Titel mit der Endung `.IL`, `.XC`
+  oder `.AQ` in Pence, stehen seine Kurse jetzt in Pfund. Bisher galt das nur für
+  `.L`. Neue Positionen in solchen Titeln erhalten die Währung `GBP`. Wer Pence
+  selbst umrechnet, entfernt die Umrechnung für diese Titel.
+
 ### v0.68 — Härtung nach dem Vollreview 11/2026
 
 Vertragsänderungen für Konsumenten:

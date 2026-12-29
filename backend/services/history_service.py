@@ -50,6 +50,7 @@ async def _acquire_download_slot() -> bool:
     return True
 
 from constants.cashflow import INFLOW_TYPES, OUTFLOW_TYPES
+from constants.currencies import may_quote_in_pence
 
 
 def _leeres_ergebnis() -> dict:
@@ -491,21 +492,21 @@ async def _compute_portfolio_history(
             ),
         }
 
-    # 4b. LSE-Pence-Korrektur: yfinance quotiert viele .L-Titel in Pence (GBp),
+    # 4b. LSE-Pence-Korrektur: yfinance quotiert viele britische Titel in Pence (GBp),
     # nicht Pfund. Ohne ÷100 ist die historische Bewertung 100x zu hoch — derselbe
     # GBX-Bug, der im Live-/Snapshot-Pfad laengst gefixt ist (cache_service.
     # _pence_divisor), hier aber fehlte und /performance/history fuer Pence-.L-
     # Haltefenster auf das ~100-fache aufblies. Divisor + echte Quote-Waehrung
     # kommen aus denselben cache_service-Helpern wie der Live-Pfad; die oft falsche
-    # pos.currency (.L kann USD/GBP/GBp sein) wird fuer .L-Ticker ueberschrieben.
+    # pos.currency (.L kann USD/GBP/GBp sein) wird fuer diese Ticker ueberschrieben.
     from services.cache_service import _quote_currency
 
     lse_tickers = {
         info["ticker"] for info in tradable_positions.values()
-        if info["ticker"].endswith(".L")
+        if may_quote_in_pence(info["ticker"])
     }
     price_divisor: dict[str, float] = {}
-    # .L-Ticker, deren Notierungswaehrung Yahoo nicht liefert (Fehler, Lock-Frist).
+    # Ticker, deren Notierungswaehrung Yahoo nicht liefert (Fehler, Lock-Frist).
     lse_unknown: set[str] = set()
     if lse_tickers:
         def _lse_quote_currencies() -> dict[str, str | None]:

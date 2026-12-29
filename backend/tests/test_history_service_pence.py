@@ -39,7 +39,8 @@ async def _make_user(db) -> User:
     return user
 
 
-async def test_pence_lse_value_divided_by_100(db, monkeypatch):
+@pytest.mark.parametrize("symbol", ["SWDA.L", "SHELL.XC", "SHEP.AQ"])
+async def test_pence_value_divided_by_100(db, monkeypatch, symbol):
     user = await _make_user(db)
     await create_system_buckets(db, user.id)
     await db.commit()
@@ -51,7 +52,7 @@ async def test_pence_lse_value_divided_by_100(db, monkeypatch):
     # SWDA.L: yfinance quotiert in Pence; pos.currency hier absichtlich 'USD'
     # (so wie es bei Import-Altbestand vorkommt) → muss auf GBP korrigiert werden.
     pos = Position(
-        user_id=user.id, bucket_id=bucket.id, ticker="SWDA.L",
+        user_id=user.id, bucket_id=bucket.id, ticker=symbol,
         name="iShares Core MSCI World",
         type=AssetType.etf, currency="USD",
         shares=Decimal("100"), cost_basis_chf=Decimal("9000"), is_active=True,
@@ -71,7 +72,7 @@ async def test_pence_lse_value_divided_by_100(db, monkeypatch):
     def fake_yf(all_tickers, **k):
         cols = {}
         for t in all_tickers:
-            if t == "SWDA.L":
+            if t == symbol:
                 cols[("Close", t)] = np.full(len(cal), 9000.0)  # Pence (= 90 GBP)
             elif t == "GBPCHF=X":
                 cols[("Close", t)] = np.full(len(cal), 1.10)

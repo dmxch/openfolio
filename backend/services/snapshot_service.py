@@ -25,6 +25,7 @@ from yf_patch import yf_download
 logger = logging.getLogger(__name__)
 
 from constants.cashflow import INFLOW_TYPES, OUTFLOW_TYPES
+from constants.currencies import may_quote_in_pence
 ADDITIVE_TYPES = {TransactionType.buy, TransactionType.delivery_in}
 REDUCTIVE_TYPES = {TransactionType.sell, TransactionType.delivery_out}
 
@@ -1226,12 +1227,19 @@ async def regenerate_snapshots(
             "missing_price_series": missing,
         }
 
-    # 5. Detect GBX (pence) tickers — .L ETFs where yfinance returns pence instead of pounds
+    # 5. Detect GBX (pence) tickers — UK venues where yfinance returns pence instead of pounds
     gbx_tickers = set()
     quote_currency_checks: list[str] = []
     for pos in positions.values():
         yf_ticker = pos.yfinance_ticker or pos.ticker
+        if not may_quote_in_pence(yf_ticker):
+            continue
         if not yf_ticker.endswith(".L"):
+            # Hier entscheidet allein Yahoos Notierungswährung, wie im laufenden
+            # Abruf. Das Verhältnis zum Kaufkurs täuscht, wenn der Kauf in Pence
+            # oder zu einem Platzhalterpreis gebucht ist.
+            if series_by_ticker.get(yf_ticker, _NO_SERIES)[0]:
+                quote_currency_checks.append(yf_ticker)
             continue
         # Compare first buy price from transaction with yfinance price
         first_buy = next(

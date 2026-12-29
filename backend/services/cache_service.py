@@ -5,6 +5,7 @@ import math
 import re
 import threading
 import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.validation import is_market_ticker
 from config import settings
+from constants.currencies import is_pence, may_quote_in_pence
 from db import SyncSessionLocal, async_session
 from models.app_config import AppConfig
 from models.position import MANUAL_PRICE_SQL, AssetType, Position, has_manual_price
@@ -116,6 +118,30 @@ def _drop_invalid_prices(results: dict, source: str) -> dict:
     return clean
 
 
+async def _convert_legacy_pence_rows(db: AsyncSession, pence_tickers: list[str]) -> None:
+    """Rechnet alte Pence-Zeilen in Pfund um. Committet nicht.
+
+    Früher teilte nur die Endung .L durch 100. Pence-Kurse der übrigen britischen
+    Handelsplätze stehen deshalb ungeteilt und mit der Währung USD in price_cache
+    (Rückfall von get_ticker_currency). Neben neuen Pfund-Kursen ergäben sie eine
+    Tagesänderung von -99 %. Ein Titel, der in Pence notiert, hat keine echten
+    USD-Zeilen; nach der Umrechnung steht GBP da, ein zweiter Lauf findet nichts.
+    """
+    tickers = [t for t in pence_tickers if not t.endswith(".L")]
+    if not tickers:
+        return
+    result = await db.execute(
+        update(PriceCache)
+        .where(PriceCache.ticker.in_(tickers), PriceCache.currency == "USD", PriceCache.source == "yahoo")
+        .values(close=PriceCache.close / 100, currency="GBP")
+        .returning(PriceCache.ticker)
+        .execution_options(synchronize_session=False)
+    )
+    converted = Counter(result.scalars().all())
+    if converted:
+        logger.warning("Converted legacy pence rows in price_cache to GBP: %s", dict(converted))
+
+
 async def _upsert_price_rows(db: AsyncSession, rows: list[dict]) -> int:
     """UPSERT von price_cache-Zeilen. Liefert die Zahl der geschriebenen Zeilen.
 
@@ -165,7 +191,7 @@ def _quote_currency(ticker: str) -> str | None:
         cur = yf_quote_currency(ticker)
         if cur is None:
             return None
-        if cur.upper() == "GBX":
+        if is_pence(cur):
             cur = "GBp"
         cache.set(key, cur, ttl=7 * 86400)
     return cur
@@ -174,8 +200,8 @@ def _quote_currency(ticker: str) -> str | None:
 def _divisor_and_currency(ticker: str) -> tuple[float, str] | None:
     """(Pence-Divisor, Währungs-Label) für einen Kurs, der in price_cache geht.
 
-    None bei einem .L-Ticker, dessen Kurswährung gerade unbekannt ist (Yahoo-
-    Fehler, Ticker-Lock länger als die Frist belegt). Ohne sie lässt sich ein
+    None bei einem Ticker eines britischen Handelsplatzes, dessen Kurswährung
+    gerade unbekannt ist (Yahoo-Fehler, Ticker-Lock länger als die Frist belegt). Ohne sie lässt sich ein
     Pence-Kurs nicht von einem Pfund-Kurs trennen: mit Divisor 1.0 stünde der
     Kurs 100-fach zu hoch im Cache, und der Backfill korrigiert eine geschriebene
     Zeile nie (on_conflict_do_nothing). Wer einen Kurs schreibt, überspringt
@@ -184,7 +210,7 @@ def _divisor_and_currency(ticker: str) -> tuple[float, str] | None:
     Eine einzige Abfrage für beide Werte: Divisor und Label können sich so
     nicht widersprechen. Blocking bei Cache-Miss — aus async nur via to_thread.
     """
-    if not ticker.endswith(".L"):
+    if not may_quote_in_pence(ticker):
         return 1.0, get_ticker_currency(ticker)
     cur = _quote_currency(ticker)
     if not cur:
@@ -195,7 +221,7 @@ def _divisor_and_currency(ticker: str) -> tuple[float, str] | None:
 
 
 def _pence_divisor(ticker: str) -> float:
-    """1.0 oder 100.0 — Divisor für Pence-quotierte .L-Ticker (GBp/GBX).
+    """1.0 oder 100.0 — Divisor für in Pence notierte Ticker (GBp/GBX).
 
     yfinance liefert viele LSE-Titel in Pence ("GBp"). Ohne Division wäre
     jede Live-Bewertung 100× zu hoch (Review 2026-06-10, H2 — die GBX-
@@ -462,6 +488,8 @@ def _download_yahoo_batch(tickers: list[str]) -> dict:
                         "currency": currency,
                         "change_pct": round(change_pct, 2),
                     }
+                    if divisor != 1.0:
+                        results[ticker]["pence"] = True
             except (KeyError, IndexError) as e:
                 logger.debug(f"Could not extract price data for {ticker}: {e}")
                 continue
@@ -552,6 +580,7 @@ async def _store_yahoo_block(
         # Nur Ticker mit Positions-Match: Watchlist-Ticker brauchen kein UPDATE.
         if ticker in position_tickers:
             price_rows.append((ticker, data["price"]))
+    await _convert_legacy_pence_rows(db, [t for t, data in block_results.items() if data.get("pence")])
     upserted = await _upsert_price_rows(db, rows)
     await _update_position_prices_batch(db, price_rows)
     await db.commit()
@@ -1093,6 +1122,8 @@ async def backfill_price_history(db: AsyncSession, ticker: str, period: str = "2
             }
             for dt, price in close.items()
         ]
+        if divisor != 1.0:
+            await _convert_legacy_pence_rows(db, [ticker])
         stmt = pg_insert(PriceCache).values(rows).on_conflict_do_nothing()
         await db.execute(stmt)
         await db.commit()

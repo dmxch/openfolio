@@ -5,6 +5,7 @@ import time
 from yf_patch import yf_download, yf_fast_info
 
 from config import settings
+from constants.currencies import is_pence, may_quote_in_pence
 from services import cache
 from services.api_utils import fetch_json, fetch_json_coingecko
 
@@ -60,10 +61,16 @@ def get_stock_price(ticker: str, allow_live_fetch: bool = True) -> dict | None:
         # yf_fast_info liest die Felder, solange das Lock gehalten ist:
         # fast_info laedt jedes Feld erst beim Zugriff.
         fi = yf_fast_info(ticker, ("last_price", "previous_close", "currency"))
-        last_price, previous_close = fi["last_price"], fi["previous_close"]
+        last_price, previous_close, currency = fi["last_price"], fi["previous_close"], fi["currency"]
+        if not currency and may_quote_in_pence(ticker):
+            # Pence oder Pfund ist offen. Der Schlüssel price:<Ticker> gilt für alle
+            # Nutzer: lieber der Rückfall unten als ein 100-fach zu hoher Kurs.
+            raise ValueError("quote currency unknown")
+        # Wie im laufenden Abruf (cache_service): Kurse stehen in Pfund, nie in Pence.
+        divisor = 100.0 if is_pence(currency) else 1.0
         result = {
-            "price": round(float(last_price), 4),
-            "currency": fi["currency"] or "USD",
+            "price": round(float(last_price) / divisor, 4),
+            "currency": "GBP" if is_pence(currency) else (currency or "USD"),
             "change_pct": round(float((last_price - previous_close) / previous_close * 100), 2)
             if previous_close else 0,
         }

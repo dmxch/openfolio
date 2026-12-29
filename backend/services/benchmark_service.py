@@ -6,6 +6,7 @@ from datetime import date
 
 import pandas as pd
 
+from constants.currencies import is_pence
 from services import cache
 from yf_patch import yf_download
 
@@ -204,7 +205,7 @@ def benchmark_quote_currency(ticker: str) -> str | None:
         # yfinance liefert Pence mal als "GBp", mal als "GBX" — auf eine Form
         # normalisieren, sonst laeuft _series_in_chf auf "GBXCHF=X" ins Leere
         # (spiegelt cache_service._quote_currency).
-        if cur.upper() == "GBX":
+        if is_pence(cur):
             cur = "GBp"
         cache.set(cache_key, cur, ttl=CACHE_TTL)
         return cur

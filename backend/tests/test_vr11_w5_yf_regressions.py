@@ -266,7 +266,7 @@ class TestPenceCurrencyFollowsTheDivisor:
     @pytest.fixture(autouse=True)
     def _clean_ticker_info(self):
         # Der Cache überlebt Tests: eigene Schlüssel vorher und nachher entfernen.
-        keys = ("ticker_info:SHEP.AQ", "ticker_info:BP.L")
+        keys = ("ticker_info:SHEP.AQ", "ticker_info:SHEL", "ticker_info:BP.L")
         for key in keys:
             cache.delete(key)
         yield
@@ -274,14 +274,15 @@ class TestPenceCurrencyFollowsTheDivisor:
             cache.delete(key)
 
     @pytest.mark.parametrize("raw", ["GBp", "GBX", "gbx", " GBp "])
-    @pytest.mark.parametrize("ticker", ["SHEP.AQ", "BARC.IL", "VODL.XC", "SHEL", "SHEL.l"])
+    @pytest.mark.parametrize("ticker", ["SHEL", "SHEL.l", "SHEL.DE"])
     def test_pence_without_divisor_is_unknown(self, raw, ticker):
         """Ohne Divisor bleiben die Kurse in Pence. GBP ergäbe den 100-fachen Wert."""
         assert _normalize_currency(raw, ticker) is None
 
     @pytest.mark.parametrize("raw", ["GBp", "GBX", "gbx", " GBp "])
-    def test_pence_on_a_london_ticker_is_gbp(self, raw):
-        assert _normalize_currency(raw, "SHEL.L") == "GBP"
+    @pytest.mark.parametrize("ticker", ["SHEL.L", "SHEP.AQ", "BARC.IL", "VODL.XC"])
+    def test_pence_on_a_british_venue_is_gbp(self, raw, ticker):
+        assert _normalize_currency(raw, ticker) == "GBP"
 
     @pytest.mark.parametrize("ticker", ["SHEL.L", "SHEP.AQ", "AAPL"])
     @pytest.mark.parametrize("raw,expected", [("GBP", "GBP"), ("gbp", "GBP"), ("USD", "USD"), ("ZAc", None)])
@@ -302,25 +303,24 @@ class TestPenceCurrencyFollowsTheDivisor:
         assert (_normalize_currency("GBp", ticker) == "GBP") == prices_in_pounds
 
     @pytest.mark.asyncio
-    async def test_pence_title_outside_london_keeps_the_booking_currency(self, monkeypatch):
-        """Szenario des Fundes: Yahoo führt den Titel in GBp ohne Endung .L. Der
-        Kurs bleibt in Pence (Divisor 1.0), die Position darf nicht GBP erhalten."""
+    async def test_pence_title_outside_london_is_priced_in_pounds(self, monkeypatch):
+        """Yahoo führt den Titel in GBp ohne Endung .L. Kurs und Position stehen
+        beide in Pfund. Früher blieb der Kurs in Pence und die Währung offen."""
         monkeypatch.setattr(cache_service, "_quote_currency", lambda t: "GBp")
         _patch_info(monkeypatch, {"shortName": "Shepherd Neame", "currency": "GBp"})
 
         info = await get_ticker_info_cached("SHEP.AQ")
 
-        assert cache_service._pence_divisor("SHEP.AQ") == 1.0
+        assert cache_service._pence_divisor("SHEP.AQ") == 100.0
         assert info["shortName"] == "Shepherd Neame"
-        assert info["currency"] is None  # Aufrufer behält die Währung der Buchung
-        assert cache.get("ticker_info:SHEP.AQ")["currency"] is None
+        assert info["currency"] == "GBP"
 
     @pytest.mark.asyncio
     async def test_cached_entry_is_normalized_per_ticker_on_read(self, monkeypatch):
         calls = _patch_info(monkeypatch, {})
-        cache.set("ticker_info:SHEP.AQ", {"shortName": "Shepherd", "longName": None, "currency": "GBp"})
+        cache.set("ticker_info:SHEL", {"shortName": "Shell", "longName": None, "currency": "GBp"})
         cache.set("ticker_info:BP.L", {"shortName": "BP", "longName": None, "currency": "GBp"})
 
-        assert (await get_ticker_info_cached("SHEP.AQ"))["currency"] is None
+        assert (await get_ticker_info_cached("SHEL"))["currency"] is None
         assert (await get_ticker_info_cached("BP.L"))["currency"] == "GBP"
         assert calls == []
