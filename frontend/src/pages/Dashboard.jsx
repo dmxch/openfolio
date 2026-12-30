@@ -131,7 +131,7 @@ export default function Dashboard() {
   )
 
   // Nur der Klima-Block haengt an /market/climate (K136). Der Request fragt bei
-  // kaltem Cache FRED, multpl und yfinance ab und dauert Sekunden; Earnings,
+  // kaltem Cache FRED, GitHub und yfinance ab und dauert Sekunden; Earnings,
   // Dividenden und Makro-Panels laden unabhaengig davon und stehen auch dann,
   // wenn das Klima ausfaellt.
   let climateBlock

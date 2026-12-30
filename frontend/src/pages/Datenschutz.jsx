@@ -58,7 +58,7 @@ export default function Datenschutz() {
             ['FMP', 'Ticker-Symbole', 'US-Fundamentaldaten'],
             ['SNB', '—', 'SARON-Zinssatz'],
             ['Gold.org', 'Ticker-Symbol', 'Edelmetall-Spotpreise'],
-            ['multpl.com', '—', 'Shiller PE (CAPE) Ratio'],
+            ['GitHub (DataHub)', '—', 'Shiller PE (CAPE), Monatsdaten von Robert Shiller'],
             ['TradingView (Widget)', 'IP-Adresse, Ticker (Client-seitig)', 'Interaktive Charts'],
           ]}
         />
@@ -86,7 +86,7 @@ export default function Datenschutz() {
       <Section title="Rechtsgrundlagen">
         <ul className="space-y-1.5">
           <Li><strong className="text-text-primary">Login, Portfolio-Daten, Transaktionen</strong>: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO / Art. 31 DSG).</Li>
-          <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, CoinGecko, FRED, FMP, Gold.org, SNB, multpl.com): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
+          <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, CoinGecko, FRED, FMP, Gold.org, SNB, GitHub): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
           <Li><strong className="text-text-primary">TradingView-Widget</strong>: Berechtigtes Interesse an ansprechender Chart-Darstellung (Art. 6 Abs. 1 lit. f DSGVO).</Li>
           <Li><strong className="text-text-primary">E-Mail-Benachrichtigungen</strong>: Einwilligung — der Nutzer aktiviert Alerts explizit (Art. 6 Abs. 1 lit. a DSGVO).</Li>
           <Li><strong className="text-text-primary">Sicherheitslogs</strong> (Rate Limiting, Audit Log): Berechtigtes Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).</Li>

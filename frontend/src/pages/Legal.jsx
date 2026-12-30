@@ -128,11 +128,11 @@ export default function Legal() {
               ['FMP', 'Ticker-Symbole', 'US-Fundamentaldaten'],
               ['SNB', '—', 'SARON-Zinssatz'],
               ['Gold.org', 'Ticker-Symbol', 'Edelmetall-Spotpreise'],
-              ['multpl.com', '—', 'Shiller PE (CAPE) Ratio'],
+              ['GitHub (DataHub)', '—', 'Shiller PE (CAPE), Monatsdaten von Robert Shiller'],
               ['TradingView (Widget)', 'IP-Adresse, Ticker (Client-seitig)', 'Interaktive Charts'],
             ]}
           />
-          <p className="text-text-secondary text-xs mt-2">Keine dieser APIs erhält persönliche Daten, Kontostände oder Portfolio-Informationen. Die server-seitigen Abfragen (Yahoo Finance, CoinGecko, FRED, FMP, SNB, Gold.org, multpl.com) enthalten ausschliesslich Ticker-Symbole oder Indikator-IDs.</p>
+          <p className="text-text-secondary text-xs mt-2">Keine dieser APIs erhält persönliche Daten, Kontostände oder Portfolio-Informationen. Die server-seitigen Abfragen (Yahoo Finance, CoinGecko, FRED, FMP, SNB, Gold.org, GitHub) enthalten ausschliesslich Ticker-Symbole oder Indikator-IDs.</p>
           <p className="text-text-secondary text-xs mt-2"><strong className="text-text-secondary">Hinweis zu TradingView:</strong> Das TradingView-Chart-Widget wird direkt im Browser geladen. Dabei wird Ihre IP-Adresse an TradingView Inc. (USA) übermittelt. TradingView kann eigene Cookies setzen. Weitere Informationen finden Sie in der <a href="https://www.tradingview.com/privacy-policy/" target="_blank" rel="noopener noreferrer" className="text-link hover:underline">Datenschutzerklärung von TradingView</a>. Die Einbindung erfolgt auf Grundlage unseres berechtigten Interesses an einer ansprechenden Darstellung von Kursdaten (Art. 6 Abs. 1 lit. f DSGVO).</p>
           <p className="text-text-secondary text-xs mt-2"><strong className="text-text-secondary">Hinweis zu Yahoo Finance:</strong> Die Kursdaten werden über die Open-Source-Bibliothek yfinance bezogen. Die Verfügbarkeit und Genauigkeit der Daten kann nicht garantiert werden.</p>
         </Card>
@@ -156,7 +156,7 @@ export default function Legal() {
         <Card title="Rechtsgrundlagen">
           <ul className="space-y-1.5">
             <Li><strong className="text-text-primary">Login, Portfolio-Daten, Transaktionen</strong>: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO / Art. 31 DSG).</Li>
-            <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, CoinGecko, FRED, FMP, Gold.org, SNB, multpl.com): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
+            <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, CoinGecko, FRED, FMP, Gold.org, SNB, GitHub): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
             <Li><strong className="text-text-primary">TradingView-Widget</strong>: Berechtigtes Interesse an ansprechender Chart-Darstellung (Art. 6 Abs. 1 lit. f DSGVO).</Li>
             <Li><strong className="text-text-primary">E-Mail-Benachrichtigungen</strong>: Einwilligung — der Nutzer aktiviert Alerts explizit (Art. 6 Abs. 1 lit. a DSGVO).</Li>
             <Li><strong className="text-text-primary">Sicherheitslogs</strong> (Rate Limiting, Audit Log): Berechtigtes Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).</Li>

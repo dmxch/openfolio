@@ -1,14 +1,18 @@
 """Macro crash indicators: Shiller PE, Buffett Indicator, Unemployment, Yield Curve, VIX."""
 
 import asyncio
+import csv
+import io
 import logging
-from datetime import timedelta
+import math
+from datetime import date, timedelta
 
 from dateutils import utcnow
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
+from db import async_session
 from services import cache
 from services.api_utils import fetch_json, fetch_text
 
@@ -18,6 +22,13 @@ logger = logging.getLogger(__name__)
 SHILLER_PE_GREEN = 20
 SHILLER_PE_RED = 30
 SHILLER_PE_HISTORICAL_AVG = 17.3
+
+# Monatsdaten von Robert Shiller (shillerdata.com) als CSV, monatlich erneuert.
+SHILLER_CSV_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
+_SHILLER_BASIS_CACHE_KEY = "shiller_pe_basis"
+# Je Monat ohne neue Basis weicht der umgerechnete Wert im Mittel 0.7% ab.
+SHILLER_BASIS_MAX_AGE_DAYS = 120
+SHILLER_FALLBACK_MAX_AGE_DAYS = 35
 
 BUFFETT_GREEN = 100
 BUFFETT_RED = 150
@@ -175,28 +186,86 @@ async def _fred_get_series(series_id: str, limit: int = 6, api_key: str | None =
         return []
 
 
-async def _scrape_shiller_pe() -> float | None:
-    """Scrape current Shiller PE from multpl.com."""
+def _parse_shiller_basis(text: str) -> dict:
+    """Letzter Monat mit PE10 und S&P-Stand aus dem CSV. Wirft ValueError ohne brauchbare Zeile."""
+    def _positive(raw: str | None) -> float | None:
+        try:
+            number = float(raw or "")
+        except ValueError:
+            return None
+        return number if math.isfinite(number) and number > 0 else None
+
+    # Shiller traegt PE10 teils spaeter nach: die letzten Zeilen koennen leer sein.
+    for row in reversed(list(csv.DictReader(io.StringIO(text)))):
+        pe10, sp500 = _positive(row.get("PE10")), _positive(row.get("SP500"))
+        if pe10 is None or sp500 is None:
+            continue
+        month = date.fromisoformat(row.get("Date") or "")
+        age_days = (utcnow().date() - month).days
+        if age_days > SHILLER_BASIS_MAX_AGE_DAYS:
+            raise ValueError(f"latest PE10 row is {age_days} days old")
+        return {"pe10": pe10, "sp500": sp500, "month": month.isoformat()}
+    raise ValueError("no row with PE10 and SP500")
+
+
+async def _get_shiller_basis() -> dict:
+    """Monatsbasis (PE10 und zugehoeriger S&P-Stand), 12 h gecacht."""
+    cached = cache.get(_SHILLER_BASIS_CACHE_KEY)
+    if cached is not None:
+        return cached
+    basis = _parse_shiller_basis(await fetch_text(SHILLER_CSV_URL, timeout=10))
+    cache.set(_SHILLER_BASIS_CACHE_KEY, basis, ttl=12 * 3600)
+    return basis
+
+
+async def _load_last_shiller_pe() -> dict | None:
+    """Letzter gespeicherter Wert, sofern er nicht zu alt ist."""
+    from models.macro_indicator_cache import MacroIndicatorCache
+
     try:
-        from bs4 import BeautifulSoup
-        html = await fetch_text(
-            "https://www.multpl.com/shiller-pe",
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=10,
-        )
-        soup = BeautifulSoup(html, "html.parser")
-        big_num = soup.find("div", {"id": "current"})
-        if big_num:
-            text = big_num.get_text(strip=True)
-            # Extract the number (e.g. "38.47" from "Current Shiller PE Ratio is 38.47")
-            import re
-            match = re.search(r"(\d+\.?\d*)", text)
-            if match:
-                return float(match.group(1))
-        return None
+        async with async_session() as db:
+            row = await db.get(MacroIndicatorCache, "shiller_pe")
     except Exception as e:
-        logger.warning(f"Shiller PE scrape failed: {e}")
+        logger.warning(f"Loading last Shiller PE failed: {e}")
         return None
+    if row is None or row.value is None:
+        return None
+    if utcnow() - row.fetched_at > timedelta(days=SHILLER_FALLBACK_MAX_AGE_DAYS):
+        return None
+    return {
+        "value": float(row.value),
+        "as_of": (row.raw_data or {}).get("as_of") or row.fetched_at.date().isoformat(),
+        "is_fallback": True,
+        "updated_at": row.fetched_at.isoformat(),
+    }
+
+
+async def _fetch_shiller_pe() -> dict | None:
+    """Shiller PE auf den letzten gespeicherten S&P-Kurs umgerechnet.
+
+    PE10 = realer Kurs / realer Zehnjahres-Durchschnittsgewinn. Der Nenner
+    aendert sich je Monat nur um rund 0.5%, deshalb genuegt es, den Monatswert mit dem
+    Kurs zu skalieren. Der Basiskurs stammt aus derselben CSV-Zeile: der
+    neuste Monat ist dort ein einzelner Tageskurs, aeltere sind Durchschnitte.
+
+    Ohne CSV oder Kurs gilt der letzte gespeicherte Wert (``is_fallback``).
+    """
+    from services.cache_service import get_cached_price_sync
+
+    try:
+        basis = await _get_shiller_basis()
+        price = await asyncio.to_thread(get_cached_price_sync, "^GSPC", 5)
+        if not price:
+            raise ValueError("no recent ^GSPC price in cache")
+        return {
+            "value": basis["pe10"] * price["price"] / basis["sp500"],
+            "as_of": price["date"],
+            "is_fallback": False,
+            "updated_at": utcnow().isoformat(),
+        }
+    except Exception as e:
+        logger.warning(f"Shiller PE fetch failed: {e}")
+        return await _load_last_shiller_pe()
 
 
 def _compute_status(value: float | None, green_threshold, red_threshold, invert: bool = False) -> str:
@@ -347,7 +416,7 @@ async def _fetch_all_indicators_uncached() -> dict:
     from services.price_service import get_vix
 
     results = await asyncio.gather(
-        _scrape_shiller_pe(),
+        _fetch_shiller_pe(),
         _fred_get("NCBEILQ027S", api_key),
         _fred_get("GDP", api_key),
         _fred_get_series("UNRATE", 6, api_key),
@@ -360,7 +429,8 @@ async def _fetch_all_indicators_uncached() -> dict:
     def _safe_result(r, default=None):
         return default if isinstance(r, Exception) else r
 
-    shiller_pe = _safe_result(results[0])
+    shiller = _safe_result(results[0]) or {}
+    shiller_pe = shiller.get("value")
     mktcap_millions = _safe_result(results[1])
     gdp_billions = _safe_result(results[2])
     unemployment_values = _safe_result(results[3], [])
@@ -387,8 +457,11 @@ async def _fetch_all_indicators_uncached() -> dict:
         "description": "Zyklisch bereinigtes KGV des S&P 500",
         "thresholds": {"green": f"<{SHILLER_PE_GREEN}", "yellow": f"{SHILLER_PE_GREEN}-{SHILLER_PE_RED}", "red": f">{SHILLER_PE_RED}"},
         "historical_avg": SHILLER_PE_HISTORICAL_AVG,
-        "source": "multpl.com",
-        "updated_at": utcnow().isoformat(),
+        "source": "Robert Shiller (via DataHub), S&P-Kurs von Yahoo Finance",
+        # Datum des Kurses hinter dem Wert; is_fallback = letzter gespeicherter Wert
+        "as_of": shiller.get("as_of"),
+        "is_fallback": shiller.get("is_fallback", False),
+        "updated_at": shiller.get("updated_at") or utcnow().isoformat(),
     })
 
     # 2. Buffett Indicator (Total Market Cap / GDP)
@@ -700,6 +773,10 @@ async def persist_indicators_async(db: AsyncSession) -> None:
         expires = now + timedelta(hours=ttl_hours)
 
         existing = await db.get(MacroIndicatorCache, ind["name"])
+        # Der gespeicherte Shiller PE ist der Rueckfall bei einem Ausfall: ein
+        # leerer oder selbst zurueckgefallener Wert darf ihn weder ersetzen noch verjuengen.
+        if existing and ind["name"] == "shiller_pe" and (ind["value"] is None or ind.get("is_fallback")):
+            continue
         if existing:
             existing.value = ind["value"]
             existing.status = ind["status"]

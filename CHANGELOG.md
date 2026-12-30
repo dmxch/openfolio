@@ -7,6 +7,14 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Geändert
+
+- **Shiller PE aus den Daten von Robert Shiller statt von multpl.com.** OpenFolio liest den Monatswert neu aus dem öffentlichen [Datensatz von DataHub](https://github.com/datasets/s-and-p-500) und rechnet ihn mit dem aktuellen S&P-Kurs um. Der Wert kann leicht vom früheren abweichen. Wer ausgehende Verbindungen einschränkt, gibt `raw.githubusercontent.com` frei.
+
+### Behoben
+
+- **Shiller PE bleibt bei einem Ausfall der Quelle sichtbar.** Bisher zeigte die Karte «Keine Daten», und die Bewertungsampel konnte eine Stufe zu mild ausfallen. Jetzt gilt bis zu 35 Tage lang der letzte gespeicherte Wert, mit Datum. In der API tragen Shiller-Werte dafür die Felder `as_of` und `is_fallback`.
+
 ## [0.72.0] — 2026-12-30
 
 ### Geändert

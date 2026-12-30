@@ -311,7 +311,7 @@ docker compose -f docker-compose.monitoring.yml up -d
 | Worker | Separater APScheduler-Prozess (~25 Jobs: Kurse, Snapshots, Alerts, Screening, Backtests, Liveness) |
 | Datenbank | PostgreSQL 16 (tuned) |
 | Cache | Redis 7 (shared, allkeys-lru) |
-| Daten | yfinance, CoinGecko, FRED, FMP, Finnhub, Gold.org, multpl.com, SEC EDGAR, CFTC, FINRA, SIX SER, SNB, TradingView-Scanner |
+| Daten | yfinance, CoinGecko, FRED, FMP, Finnhub, Gold.org, Shiller-Daten (DataHub), SEC EDGAR, CFTC, FINRA, SIX SER, SNB, TradingView-Scanner |
 | Monitoring | Prometheus + Grafana + Loki (optional), Uptime-Kuma |
 | Infra | Docker Compose (gehärtet: cap_drop, no-new-privileges, Netz-Segmentierung) |
 

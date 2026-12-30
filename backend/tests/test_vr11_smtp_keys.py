@@ -263,7 +263,7 @@ class TestMacroFetchLock:
             nonlocal fetches
             fetches += 1
             await asyncio.sleep(0.05)
-            return 31.5
+            return {"value": 31.5}
 
         async def _none(*args, **kwargs):
             return None
@@ -275,7 +275,7 @@ class TestMacroFetchLock:
 
         monkeypatch.setattr(macro, "_fetch_lock", asyncio.Lock())  # an den Loop dieses Tests binden
         monkeypatch.setattr(macro, "_get_fred_api_key", lambda: None)
-        monkeypatch.setattr(macro, "_scrape_shiller_pe", _shiller)
+        monkeypatch.setattr(macro, "_fetch_shiller_pe", _shiller)
         monkeypatch.setattr(macro, "_fred_get", _none)
         monkeypatch.setattr(macro, "_fred_get_series", _empty)
         monkeypatch.setattr(price_service, "get_vix", lambda: None)

@@ -2779,6 +2779,15 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
+### Unveröffentlicht — Shiller PE mit Stand und Rückfall
+
+- `GET /market/macro-indicators` und `GET /market/climate`: Der Indikator `shiller_pe`
+  trägt neu `as_of` (Datum des S&P-Kurses hinter dem Wert, `null` ohne Wert) und
+  `is_fallback`. Bei `true` ist die Quelle ausgefallen und `value` der letzte
+  gespeicherte Wert, höchstens 35 Tage alt.
+- `source` nennt neu Robert Shiller statt `multpl.com`. Der Wert ist Shillers
+  Monatswert, umgerechnet mit dem S&P-Kurs, und kann leicht vom früheren abweichen.
+
 ### v0.72 — Pence-Titel weiterer britischer Handelsplätze
 
 - **Kurse in Pfund statt Pence:** Notiert ein Titel mit der Endung `.IL`, `.XC`
