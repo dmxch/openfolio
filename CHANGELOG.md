@@ -7,6 +7,10 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Behoben
+
+- **Einstufung der Makro-Indikatoren am Desktop vollständig lesbar.** Die Spalte war zu schmal: «Stark überbewertet» wurde abgeschnitten, und der historische Durchschnitt daneben fehlte ganz.
+
 ## [0.72.1] — 2026-12-30
 
 ### Geändert
