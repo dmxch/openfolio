@@ -14,9 +14,10 @@ describe('IndicatorRow', () => {
     expect(screen.queryByText(/^Stand/)).toBeNull()
   })
 
-  it('zeigt beim letzten gespeicherten Wert das Datum', () => {
+  it('zeigt beim letzten gespeicherten Wert zusätzlich das Datum', () => {
     render(<IndicatorRow indicator={{ ...shiller, is_fallback: true }} />)
     expect(screen.getByText('38.27')).toBeTruthy()
     expect(screen.getByText('Stand 29.12.2026')).toBeTruthy()
+    expect(screen.getByText('Stark überbewertet')).toBeTruthy()
   })
 })

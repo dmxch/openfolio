@@ -39,6 +39,7 @@ fredapi==0.5.2
 # Zahlenbruch. Deshalb explizit gepinnt; Anheben nur mit gruenem Golden-Master.
 pandas==3.0.5
 numpy==2.5.1
+# Nur transitiv ueber yfinance; gepinnt, damit ein Rebuild keine andere Version zieht.
 beautifulsoup4==4.15.0
 # ETF-Look-Through-Adapter: Holdings-Feeds als Excel (SPDR/Fidelity = .xlsx via
 # openpyxl; HSBC = legacy .xls/OLE2 via xlrd). Beide pure-Python, ohne C-Deps.

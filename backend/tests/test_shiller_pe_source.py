@@ -37,7 +37,12 @@ async def env(monkeypatch):
 
 def _use_price(monkeypatch, price: float | None) -> None:
     result = None if price is None else {"price": price, "currency": "USD", "stale": True, "date": "2026-12-29"}
-    monkeypatch.setattr(cache_service, "get_cached_price_sync", lambda ticker, fallback_days=2: result)
+
+    def _cached_price(ticker: str, fallback_days: int = 2) -> dict | None:
+        # Ein anderer Ticker (etwa SPY) laege um den Faktor 10 daneben.
+        return result if (ticker, fallback_days) == ("^GSPC", 5) else None
+
+    monkeypatch.setattr(cache_service, "get_cached_price_sync", _cached_price)
 
 
 def _use_csv(monkeypatch, text: str | Exception) -> list[str]:
@@ -98,6 +103,30 @@ async def test_rejects_basis_that_is_too_old():
     assert macro._parse_shiller_basis(row.format(limit))["month"] == limit.isoformat()
     with pytest.raises(ValueError, match="days old"):
         macro._parse_shiller_basis(row.format(limit - timedelta(days=1)))
+
+
+async def test_rejects_basis_from_the_future():
+    tomorrow = NOW.date() + timedelta(days=1)
+    with pytest.raises(ValueError, match="days old"):
+        macro._parse_shiller_basis(HEADER + f"{tomorrow},7400,,,,,,,,38\n")
+
+
+@pytest.mark.parametrize("pe10,ok", [(2.9, False), (3, True), (100, True), (100.1, False)])
+async def test_pe10_must_be_plausible(pe10, ok):
+    text = CSV + f"2026-12-15,7500,,,,,,,,{pe10}\n"
+    if ok:
+        assert macro._parse_shiller_basis(text)["pe10"] == pe10
+    else:
+        with pytest.raises(ValueError, match="implausible PE10"):
+            macro._parse_shiller_basis(text)
+
+
+@pytest.mark.parametrize("sp500", [74, 740, 74000])
+async def test_implausible_price_ratio_uses_the_stored_value(monkeypatch, sp500):
+    _use_csv(monkeypatch, HEADER + f"2026-12-01,{sp500},,,,,,,,38\n")
+    await _store(39.5, days_ago=3)
+    result = await macro._fetch_shiller_pe()
+    assert (result["value"], result["is_fallback"]) == (39.5, True)
 
 
 @pytest.mark.parametrize("broken", ["csv", "price"])

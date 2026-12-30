@@ -28,6 +28,9 @@ SHILLER_CSV_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/d
 _SHILLER_BASIS_CACHE_KEY = "shiller_pe_basis"
 # Je Monat ohne neue Basis weicht der umgerechnete Wert im Mittel 0.7% ab.
 SHILLER_BASIS_MAX_AGE_DAYS = 120
+# Grenzen gegen kaputte Quelldaten. PE10 lag seit 1881 zwischen 4.8 und 44.2.
+SHILLER_PE_PLAUSIBLE = (3, 100)
+SHILLER_PRICE_RATIO_PLAUSIBLE = (0.5, 2)
 SHILLER_FALLBACK_MAX_AGE_DAYS = 35
 
 BUFFETT_GREEN = 100
@@ -202,8 +205,11 @@ def _parse_shiller_basis(text: str) -> dict:
             continue
         month = date.fromisoformat(row.get("Date") or "")
         age_days = (utcnow().date() - month).days
-        if age_days > SHILLER_BASIS_MAX_AGE_DAYS:
+        if not 0 <= age_days <= SHILLER_BASIS_MAX_AGE_DAYS:
             raise ValueError(f"latest PE10 row is {age_days} days old")
+        # Nicht auf eine aeltere Zeile ausweichen: ein unsinniger Wert spricht gegen die ganze Datei.
+        if not SHILLER_PE_PLAUSIBLE[0] <= pe10 <= SHILLER_PE_PLAUSIBLE[1]:
+            raise ValueError(f"implausible PE10 {pe10}")
         return {"pe10": pe10, "sp500": sp500, "month": month.isoformat()}
     raise ValueError("no row with PE10 and SP500")
 
@@ -248,7 +254,7 @@ async def _fetch_shiller_pe() -> dict | None:
     Kurs zu skalieren. Der Basiskurs stammt aus derselben CSV-Zeile: der
     neuste Monat ist dort ein einzelner Tageskurs, aeltere sind Durchschnitte.
 
-    Ohne CSV oder Kurs gilt der letzte gespeicherte Wert (``is_fallback``).
+    Ohne CSV oder Kurs und bei unplausiblen Zahlen gilt der letzte gespeicherte Wert (``is_fallback``).
     """
     from services.cache_service import get_cached_price_sync
 
@@ -257,8 +263,11 @@ async def _fetch_shiller_pe() -> dict | None:
         price = await asyncio.to_thread(get_cached_price_sync, "^GSPC", 5)
         if not price:
             raise ValueError("no recent ^GSPC price in cache")
+        ratio = price["price"] / basis["sp500"]
+        if not SHILLER_PRICE_RATIO_PLAUSIBLE[0] <= ratio <= SHILLER_PRICE_RATIO_PLAUSIBLE[1]:
+            raise ValueError(f"implausible price ratio {ratio:.3f}")
         return {
-            "value": basis["pe10"] * price["price"] / basis["sp500"],
+            "value": basis["pe10"] * ratio,
             "as_of": price["date"],
             "is_fallback": False,
             "updated_at": utcnow().isoformat(),

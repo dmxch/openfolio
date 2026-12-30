@@ -56,7 +56,12 @@ export function IndicatorRow({ indicator }) {
       title={`Schwellenwerte: ${indicator.thresholds?.green || ''} / ${indicator.thresholds?.yellow || ''} / ${indicator.thresholds?.red || ''}\nQuelle: ${indicator.source}\nLetzte Aktualisierung: ${formatDateTime(indicator.updated_at)}`}
     >
       <span className="w-[9px] h-[9px] rounded-[3px] flex-shrink-0" style={{ background: dot }} />
-      <span className="text-[12.5px] text-text-secondary flex-1 min-w-0 truncate"><G term={indicator.label}>{indicator.label}</G></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[12.5px] text-text-secondary truncate"><G term={indicator.label}>{indicator.label}</G></span>
+        {indicator.is_fallback && indicator.as_of && (
+          <span className="block text-[11px] text-text-muted">Stand {formatDate(`${indicator.as_of}T00:00:00`)}</span>
+        )}
+      </span>
       <span className={`font-mono text-[12.5px] font-medium ${txt}`}>
         {indicator.value != null
           ? <>{typeof indicator.value === 'number' ? formatNumber(indicator.value, 2, { minDecimals: 0 }) : indicator.value}{indicator.unit || ''}</>
@@ -65,9 +70,7 @@ export function IndicatorRow({ indicator }) {
       {/* Mobil stehen Status und Durchschnitt untereinander: in einer Zeile schnitt
           `truncate` den Durchschnitt bei 80 px ab, und einen Tooltip gibt es dort nicht. */}
       <span className="text-[11px] text-text-muted text-right max-md:flex max-md:flex-col max-md:items-end max-md:shrink-0 max-md:max-w-[45%] md:w-24 md:truncate">
-        <span className="max-md:max-w-full max-md:truncate">
-          {indicator.is_fallback && indicator.as_of ? `Stand ${formatDate(`${indicator.as_of}T00:00:00`)}` : indicator.status_label}
-        </span>
+        <span className="max-md:max-w-full max-md:truncate">{indicator.status_label}</span>
         {hasAvg && <span className="text-text-faint md:ml-1">({'⌀'} {indicator.historical_avg}{indicator.unit})</span>}
       </span>
     </div>
