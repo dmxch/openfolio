@@ -7,9 +7,12 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.72.2] — 2026-12-30
+
 ### Behoben
 
 - **Einstufung der Makro-Indikatoren am Desktop vollständig lesbar.** Die Spalte war zu schmal: «Stark überbewertet» wurde abgeschnitten, und der historische Durchschnitt daneben fehlte ganz.
+- **Shiller PE erholt sich schneller von falschen Quelldaten.** Liefert die Quelle einen unsinnigen S&P-Stand, zeigt OpenFolio den letzten gespeicherten Wert. Nach einer Korrektur der Quelle konnte es bis zu 12 Stunden dauern, bis der neue Wert erschien. Jetzt sind es höchstens rund 15 Minuten.
 
 ## [0.72.1] — 2026-12-30
 
