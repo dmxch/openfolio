@@ -265,6 +265,8 @@ async def _fetch_shiller_pe() -> dict | None:
             raise ValueError("no recent ^GSPC price in cache")
         ratio = price["price"] / basis["sp500"]
         if not SHILLER_PRICE_RATIO_PLAUSIBLE[0] <= ratio <= SHILLER_PRICE_RATIO_PLAUSIBLE[1]:
+            # Sonst bliebe ein falscher S&P-Stand bis zu 12 h haengen, auch wenn die Quelle ihn korrigiert.
+            cache.delete(_SHILLER_BASIS_CACHE_KEY)
             raise ValueError(f"implausible price ratio {ratio:.3f}")
         return {
             "value": basis["pe10"] * ratio,

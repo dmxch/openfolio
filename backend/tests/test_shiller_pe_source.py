@@ -105,6 +105,11 @@ async def test_rejects_basis_that_is_too_old():
         macro._parse_shiller_basis(row.format(limit - timedelta(days=1)))
 
 
+async def test_accepts_basis_from_today():
+    today = NOW.date().isoformat()
+    assert macro._parse_shiller_basis(HEADER + f"{today},7400,,,,,,,,38\n")["month"] == today
+
+
 async def test_rejects_basis_from_the_future():
     tomorrow = NOW.date() + timedelta(days=1)
     with pytest.raises(ValueError, match="days old"):
@@ -127,6 +132,35 @@ async def test_implausible_price_ratio_uses_the_stored_value(monkeypatch, sp500)
     await _store(39.5, days_ago=3)
     result = await macro._fetch_shiller_pe()
     assert (result["value"], result["is_fallback"]) == (39.5, True)
+
+
+# Kurs 7770: Verhaeltnis genau 2 bei 3885, genau 0.5 bei 15540.
+@pytest.mark.parametrize("sp500,ok", [(3884, False), (3885, True), (15540, True), (15541, False)])
+async def test_price_ratio_limits(monkeypatch, sp500, ok):
+    _use_csv(monkeypatch, HEADER + f"2026-12-01,{sp500},,,,,,,,38\n")
+    await _store(39.5, days_ago=3)
+    assert (await macro._fetch_shiller_pe())["is_fallback"] is not ok
+
+
+async def test_corrected_source_is_used_at_once(monkeypatch):
+    """Eine Basis mit falschem S&P-Stand darf nicht im Cache bleiben."""
+    await _store(39.5, days_ago=3)
+    _use_csv(monkeypatch, HEADER + "2026-12-01,740,,,,,,,,38\n")
+    assert (await macro._fetch_shiller_pe())["is_fallback"] is True
+
+    calls = _use_csv(monkeypatch, CSV)
+    result = await macro._fetch_shiller_pe()
+    assert (result["value"], result["is_fallback"]) == (pytest.approx(38.0 * 7770 / 7400), False)
+    assert len(calls) == 1
+
+
+async def test_missing_price_keeps_the_cached_basis(monkeypatch):
+    calls = _use_csv(monkeypatch, CSV)
+    _use_price(monkeypatch, None)
+    assert await macro._fetch_shiller_pe() is None
+    _use_price(monkeypatch, 7770.0)
+    assert (await macro._fetch_shiller_pe())["is_fallback"] is False
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("broken", ["csv", "price"])
