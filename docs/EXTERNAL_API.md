@@ -2779,7 +2779,7 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
-### Unveröffentlicht — Shiller PE mit Stand und Rückfall
+### v0.72.1 — Shiller PE mit Stand und Rückfall
 
 - `GET /market/macro-indicators` und `GET /market/climate`: Der Indikator `shiller_pe`
   trägt neu `as_of` (Datum des S&P-Kurses hinter dem Wert, `null` ohne Wert) und
