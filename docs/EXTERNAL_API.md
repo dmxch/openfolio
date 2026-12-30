@@ -288,7 +288,7 @@ Der Wertfehler am Rand skaliert also **nicht** mit der Datumslücke. Ein Tag Ver
 | GET | `/market/real-estate` | Immobilien-Markt-Benchmark (Schweizer Indizes) |
 | GET | `/market/crypto-metrics` | Krypto-Metriken (BTC-Dominance, F&G, Halving, DXY, BTC-ATH-Distanz), 15 min gecacht. Fällt eine Quelle aus, fehlen ihre Felder in der Antwort, und das unvollständige Ergebnis gilt nur 60 s |
 | GET | `/stock/search?q=...` | Ticker-Suche: zuerst eigene Positionen, dann yfinance |
-| GET | `/stock/{ticker}/price-check` | Prüft, ob es für das Symbol einen Tageskurs aus den letzten 5 Tagen gibt: `{"ticker": "VFEM.SW", "has_recent_price": true}`. `false`: OpenFolio kann den Titel unter diesem Symbol zurzeit nicht bewerten. `null`: Die Prüfung ist fehlgeschlagen |
+| GET | `/stock/{ticker}/price-check` | Prüft, ob es für das Symbol einen Tageskurs aus den letzten 5 Tagen gibt: `{"ticker": "NESN.SW", "has_recent_price": true}`. `false`: OpenFolio kann den Titel unter diesem Symbol zurzeit nicht bewerten. `null`: Die Prüfung ist fehlgeschlagen |
 | GET | `/stock/{ticker}/profile` | Company-Profil (Sector/Industry/MCap/Margins) |
 | GET | `/etf-sectors/{ticker}` | User-spezifische Sektor-Gewichtungen für Multi-Sektor-ETFs |
 | GET | `/watchlist` | Watchlist mit Preisen, Tags, Alert-Counts. **`notes` + `notes_last_api_*` Marker werden immer ausgeliefert** (Provenienz für Sync) |
@@ -2779,7 +2779,7 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
-### Unveröffentlicht — Pence-Titel weiterer britischer Handelsplätze
+### v0.72 — Pence-Titel weiterer britischer Handelsplätze
 
 - **Kurse in Pfund statt Pence:** Notiert ein Titel mit der Endung `.IL`, `.XC`
   oder `.AQ` in Pence, stehen seine Kurse jetzt in Pfund. Bisher galt das nur für
