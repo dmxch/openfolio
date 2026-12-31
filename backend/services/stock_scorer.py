@@ -365,7 +365,10 @@ def determine_signal(setup_score: int, setup_max: int, breakout: dict) -> dict:
 
 
 def score_stock(ticker: str, manual_resistance: float | None = None) -> dict:
-    """19-point buying checklist for stock analysis with breakout trigger."""
+    """Buying checklist for stock analysis with breakout trigger.
+
+    The number of criteria depends on the available data; see ``max_score``.
+    """
     # Single download for all price-based analysis
     analysis = _download_and_analyze(ticker)
     if not analysis or not analysis.get("mas", {}).get("current"):

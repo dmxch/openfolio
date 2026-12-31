@@ -33,6 +33,15 @@ class TestPortfolioHistory:
             assert res.status_code == 200
             mock_hist.assert_called_once()
 
+    @pytest.mark.parametrize("query, downsample", [("", True), ("?raw=true", False)])
+    async def test_history_raw_disables_downsampling(self, client, query, downsample):
+        token = await register_and_login(client)
+        with patch("api.performance.get_portfolio_history", new_callable=AsyncMock) as mock_hist:
+            mock_hist.return_value = {"data": []}
+            res = await client.get(f"/api/portfolio/history{query}", headers=auth(token))
+        assert res.status_code == 200
+        assert mock_hist.call_args.kwargs["downsample"] is downsample
+
     async def test_history_with_params(self, client):
         token = await register_and_login(client)
         with patch("api.performance.get_portfolio_history", new_callable=AsyncMock) as mock_hist:

@@ -249,8 +249,14 @@ export default function ConfirmDividendModal({ pendingDividend: p, withholdingRe
                 max="100"
                 value={form.withholding_pct}
                 onChange={handleWhChange}
+                aria-describedby={p.withholding_estimated ? 'confirm-div-wh-hint' : undefined}
                 className={`${INPUT} w-full tabular-nums`}
               />
+              {p.withholding_estimated && (
+                <p id="confirm-div-wh-hint" className="text-[11px] text-warning mt-1">
+                  Geschätzt. Bitte mit der Abrechnung vergleichen. Ein geänderter Wert gilt danach für diese Position.
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="confirm-div-net" className={LABEL}>

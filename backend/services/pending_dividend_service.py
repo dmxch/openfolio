@@ -69,29 +69,46 @@ _GLOBAL_YFINANCE_SEM: asyncio.Semaphore = asyncio.Semaphore(20)
 # --- Withholding-Resolution -------------------------------------------------
 
 
-def resolve_withholding(position: Position, user_settings: UserSettings) -> float:
+def _is_us_listing(position: Position) -> bool:
+    """US-Listing am Yahoo-Symbol: kein Boersensuffix, USD, Aktie oder Fonds."""
+    symbol = position.yfinance_ticker or position.ticker or ""
+    return (
+        position.type in (AssetType.stock, AssetType.etf, AssetType.bond)
+        and (position.currency or "").upper() == "USD"
+        and bool(symbol)
+        and not any(c in symbol for c in ".=^")
+    )
+
+
+def resolve_withholding(position: Position, user_settings: UserSettings | None) -> tuple[float, bool]:
     """Resolve effective withholding rate for a position.
 
     Aufloesungsreihenfolge (R1):
         1. position.dividend_withholding_pct (User-Override, Sticky)
         2. WITHHOLDING_BY_COUNTRY[isin[:2]] (ISIN-Country-Map)
-        3. user_settings.dividend_withholding_default (User-Fallback)
+        3. US-Satz, wenn die ISIN fehlt und das Symbol ein US-Listing ist
+        4. user_settings.dividend_withholding_default (User-Fallback)
 
-    Returns ``float`` in [0.0, 1.0]; never ``None``.
+    Returns ``(rate, estimated)``: rate in [0.0, 1.0], ``estimated`` ist True,
+    wenn das Domizil des Emittenten nicht aus der ISIN stammt (Stufen 3 und 4).
+    Ein ADR auf eine auslaendische Firma sieht am Symbol aus wie eine US-Aktie,
+    darum weist die Oberflaeche geschaetzte Saetze aus.
     """
     if position.dividend_withholding_pct is not None:
-        return float(position.dividend_withholding_pct)
+        return float(position.dividend_withholding_pct), False
 
     if position.isin and len(position.isin) >= 2:
         rate = WITHHOLDING_BY_COUNTRY.get(position.isin[:2].upper())
         if rate is not None:
-            return float(rate)
+            return float(rate), False
+    elif _is_us_listing(position):
+        return float(WITHHOLDING_BY_COUNTRY["US"]), True
 
     if user_settings is not None and user_settings.dividend_withholding_default is not None:
-        return float(user_settings.dividend_withholding_default)
+        return float(user_settings.dividend_withholding_default), True
 
     # Hardcoded final fallback — should never hit thanks to NOT NULL DEFAULT.
-    return 0.35
+    return 0.35, True
 
 
 # --- Shares-at-Ex-Date Rekonstruktion --------------------------------------

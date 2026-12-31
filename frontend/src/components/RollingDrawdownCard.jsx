@@ -57,8 +57,7 @@ function computeSeries(rawData) {
   })
 
   // 2) Rollierende 12-Monats-Rendite. Anker = jüngster Punkt, der noch >= 365
-  //    Tage vor D liegt (höchstes t <= cutoff). Bei <5-Tage-Downsampling liegt
-  //    der Anker max. einen Gap-Schritt vor exakt 1 Jahr — präzise genug.
+  //    Tage vor D liegt (höchstes t <= cutoff).
   const rolling = []
   let j = 0
   for (let i = 0; i < data.length; i++) {
@@ -123,7 +122,9 @@ export default function RollingDrawdownCard({ bucketId = null }) {
     const startDate = localDateStr(startObj)
     // liquid=true: gleiche Reihe (Rendite-Risikobuch) wie die Risiko-Kennzahlen,
     // damit der Underwater-Drawdown-Tiefpunkt zur Max-Drawdown-Zahl passt.
-    let url = `/portfolio/history?benchmark=${encodeURIComponent('^GSPC')}&start=${startDate}&end=${endDate}&liquid=true`
+    // raw=true: volle Tagesreihe. Im 5-Tage-Raster fehlt der Tiefpunkt eines
+    // Rückgangs meistens, die Kurve endet dann zu weit oben.
+    let url = `/portfolio/history?benchmark=${encodeURIComponent('^GSPC')}&start=${startDate}&end=${endDate}&liquid=true&raw=true`
     if (bucketId) url += `&bucket_id=${bucketId}`
     return url
   }, [bucketId])

@@ -14,7 +14,7 @@ Oben siehst du den aktuellen **Kurs**, die Tagesveränderung und den Chart mit v
 
 ## Scoring-Bereich
 
-Der **Setup-Score** wird mit allen 18 Kriterien angezeigt — jedes einzeln mit Status (bestanden/nicht bestanden). So siehst du genau, welche Kriterien erfüllt sind und wo die Aktie Schwächen hat.
+Der **Setup-Score** wird mit allen Kriterien angezeigt — jedes einzeln mit Status (bestanden/nicht bestanden). So siehst du genau, welche Kriterien erfüllt sind und wo die Aktie Schwächen hat.
 
 ## Fundamentaldaten
 

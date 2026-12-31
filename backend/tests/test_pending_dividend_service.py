@@ -200,38 +200,66 @@ def _settings(default: float = 0.35) -> SimpleNamespace:
     return SimpleNamespace(dividend_withholding_default=Decimal(str(default)))
 
 
-def _pos(*, isin: str | None = None, override: float | None = None) -> SimpleNamespace:
+def _pos(
+    *,
+    isin: str | None = None,
+    override: float | None = None,
+    ticker: str = "TEST.XX",
+    type_: AssetType = AssetType.stock,
+    currency: str = "USD",
+) -> SimpleNamespace:
     return SimpleNamespace(
         isin=isin,
+        ticker=ticker,
+        yfinance_ticker=None,
+        type=type_,
+        currency=currency,
         dividend_withholding_pct=Decimal(str(override)) if override is not None else None,
     )
 
 
 class TestResolveWithholding:
+    """Rueckgabe ist (Satz, geschaetzt)."""
+
+    def _check(self, pos, settings, rate, estimated):
+        got_rate, got_estimated = resolve_withholding(pos, settings)
+        assert got_rate == pytest.approx(rate)
+        assert got_estimated is estimated
+
     def test_position_override_wins(self):
-        pos = _pos(isin="US0378331005", override=0.10)
-        assert resolve_withholding(pos, _settings(0.35)) == pytest.approx(0.10)
+        self._check(_pos(isin="US0378331005", override=0.10), _settings(0.35), 0.10, False)
 
-    def test_isin_us(self):
-        pos = _pos(isin="US0378331005")
-        assert resolve_withholding(pos, _settings(0.35)) == pytest.approx(0.15)
-
-    def test_isin_ch(self):
-        pos = _pos(isin="CH0038863350")
-        assert resolve_withholding(pos, _settings(0.20)) == pytest.approx(0.35)
-
-    def test_isin_ie_ucits(self):
-        pos = _pos(isin="IE00B4L5Y983")
-        assert resolve_withholding(pos, _settings(0.35)) == pytest.approx(0.0)
+    @pytest.mark.parametrize("isin, rate", [
+        ("US0378331005", 0.15),
+        ("CH0038863350", 0.35),
+        ("IE00B4L5Y983", 0.0),
+    ])
+    def test_isin_country(self, isin, rate):
+        self._check(_pos(isin=isin), _settings(0.20), rate, False)
 
     def test_no_isin_falls_back_to_user_default(self):
-        pos = _pos(isin=None)
-        assert resolve_withholding(pos, _settings(0.27)) == pytest.approx(0.27)
+        self._check(_pos(ticker="ABC.SW", currency="CHF"), _settings(0.27), 0.27, True)
 
     def test_unknown_country_falls_back_to_user_default(self):
-        # ZA is not in WITHHOLDING_BY_COUNTRY → fallback to user default.
-        pos = _pos(isin="ZA0001000000")
-        assert resolve_withholding(pos, _settings(0.30)) == pytest.approx(0.30)
+        # ZA is not in WITHHOLDING_BY_COUNTRY → fallback to user default, auch
+        # wenn das Symbol wie ein US-Listing aussieht (ADR).
+        self._check(_pos(isin="ZA0001000000", ticker="ABC"), _settings(0.30), 0.30, True)
+
+    @pytest.mark.parametrize("type_", [AssetType.stock, AssetType.etf, AssetType.bond])
+    def test_us_listing_without_isin_uses_us_rate(self, type_):
+        self._check(_pos(ticker="AAPL", type_=type_), _settings(0.35), 0.15, True)
+
+    @pytest.mark.parametrize("kwargs", [
+        {"ticker": "ABC.L"},                                # USD-Tranche an der LSE
+        {"ticker": "ABC", "currency": "CHF"},
+        {"ticker": "ABC-USD", "type_": AssetType.crypto},
+    ])
+    def test_no_us_rate_without_us_listing(self, kwargs):
+        self._check(_pos(**kwargs), _settings(0.35), 0.35, True)
+
+    def test_missing_settings(self):
+        self._check(_pos(isin="US0378331005"), None, 0.15, False)
+        self._check(_pos(), None, 0.35, True)
 
 
 # ---------------------------------------------------------------------------

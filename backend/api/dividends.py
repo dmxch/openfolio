@@ -69,6 +69,8 @@ class PendingDividendItem(BaseModel):
     expected_gross_chf_recomputed: float
     expected_net_chf: float
     withholding_pct: float
+    # True, wenn der Satz nicht auf der ISIN oder einem eigenen Wert beruht.
+    withholding_estimated: bool = False
     status: str
     matched_transaction_id: Optional[uuid.UUID] = None
     notes: Optional[str] = None
@@ -181,7 +183,7 @@ async def list_pending_dividends(
                 pending.id, pending.currency, pending.ex_date, e,
             )
 
-        wht = resolve_withholding(position, user_settings) if user_settings else withholding_default
+        wht, wht_estimated = resolve_withholding(position, user_settings)
         net_chf = round(recomputed * (1.0 - wht), 2)
 
         items.append(PendingDividendItem(
@@ -197,6 +199,7 @@ async def list_pending_dividends(
             expected_gross_chf_recomputed=recomputed,
             expected_net_chf=net_chf,
             withholding_pct=wht,
+            withholding_estimated=wht_estimated,
             status=pending.status,
             matched_transaction_id=pending.matched_transaction_id,
             notes=pending.notes,
@@ -294,7 +297,7 @@ async def confirm_pending_dividend_core(
     )
     user_settings = settings_result.scalars().first()
 
-    resolved_wht = resolve_withholding(position, user_settings) if user_settings else 0.35
+    resolved_wht, _ = resolve_withholding(position, user_settings)
 
     # Sticky-Withholding (R1): wenn User abweichenden Wert mitgegeben hat,
     # auf Position persistieren — naechstes Mal kommt er wieder.

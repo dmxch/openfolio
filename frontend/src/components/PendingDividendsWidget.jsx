@@ -53,7 +53,7 @@ export default function PendingDividendsWidget() {
   }
 
   // Withholding-Resolution: Backend liefert pro Item `withholding_pct` (0.0–1.0)
-  // bereits aufgelöst (Position-Override > ISIN-Country-Map > User-Default).
+  // bereits aufgelöst (Position-Override > ISIN-Country-Map > US-Listing > User-Default).
   // Fallback auf den globalen Default falls das Feld in der Response fehlt.
   const resolveWithholdingForItem = (item) => {
     if (item.withholding_pct != null) return Number(item.withholding_pct)
@@ -102,7 +102,7 @@ export default function PendingDividendsWidget() {
                   </div>
                   {whPct != null && (
                     <div className="font-mono text-[10.5px] text-text-faint">
-                      Quellensteuer {(whPct * 100).toFixed(0)}%
+                      Quellensteuer {(whPct * 100).toFixed(0)}%{item.withholding_estimated ? ' (geschätzt)' : ''}
                     </div>
                   )}
                   <div className="flex items-center gap-2 mt-0.5">

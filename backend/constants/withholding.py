@@ -16,7 +16,8 @@ an, oder pro Position via
 Aufloesungsreihenfolge im Service:
     1. position.dividend_withholding_pct (User-Override)
     2. ISIN-Country-Map (dieses Dict, gekey'd via isin[:2].upper())
-    3. user_settings.dividend_withholding_default (User-Fallback)
+    3. US-Satz bei fehlender ISIN und US-Listing (geschaetzt)
+    4. user_settings.dividend_withholding_default (User-Fallback)
 """
 
 # Statutory CH-Residenten-DBA-Sätze (vereinfacht). Quelle: ESTV/SIF DBA-Liste.

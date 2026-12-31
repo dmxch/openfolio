@@ -14,7 +14,9 @@ Ein täglicher Job (09:30 CET) prüft anhand der Ex-Dividenden-Termine, ob für 
 
 ## Berechnung
 
-Für jeden Vorschlag schätzt OpenFolio den erwarteten Bruttobetrag: Anzahl Anteile × Dividende pro Anteil × Wechselkurs, inklusive einer Berücksichtigung der Quellensteuer. Erst beim Bestätigen wird daraus eine echte Dividenden-Transaktion, die in die Performance einfliesst.
+Für jeden Vorschlag schätzt OpenFolio den erwarteten Bruttobetrag: Anzahl Anteile × Dividende pro Anteil × Wechselkurs, inklusive einer Berücksichtigung der Quellensteuer. Den Steuersatz leitet OpenFolio aus der ISIN ab: 35 % für die Schweiz, 15 % für die USA, 0 % für Fonds aus Irland und Luxemburg. Fehlt die ISIN, steht beim Satz «geschätzt». Korrigierst du ihn beim Erfassen, merkt sich OpenFolio den Wert für diese Position.
+
+Erst beim Bestätigen wird daraus eine echte Dividenden-Transaktion, die in die Performance einfliesst.
 
 ## Wöchentliche Zusammenfassung
 

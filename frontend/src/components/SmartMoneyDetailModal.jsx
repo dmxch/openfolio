@@ -115,7 +115,8 @@ function formatFieldValue(key, value) {
   // Arrays
   if (Array.isArray(value)) {
     if (value.length === 0) return '—'
-    return value.join(', ')
+    // 13F-Signale liefern je Fonds ein Objekt { fund, action, filing_date }.
+    return value.map((v) => (v && typeof v === 'object' ? v.fund ?? '—' : v)).join(', ')
   }
   // Strings/Numbers
   return String(value)

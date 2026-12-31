@@ -11,6 +11,11 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 - **Import-Vorschau:** Das Ticker-Feld neuer Positionen ist breiter. Bisher war die Endung des Symbols (zum Beispiel `.SW`) neben dem Schild «NEU» abgeschnitten.
 - **Import:** Tragen zwei neue Positionen denselben Ticker, behält jede ihren eigenen Typ. Bisher konnte zum Beispiel eine Aktie als ETF angelegt werden.
+- **Aktienseite:** Die Dividendenrendite war hundertmal zu hoch, zum Beispiel 32 % statt 0.32 %.
+- **Dividende erfassen:** Fehlt bei einer US-Aktie oder einem US-Fonds die ISIN, schlägt OpenFolio 15 % Quellensteuer vor statt des Standardsatzes. Beruht ein Satz nicht auf der ISIN, steht «geschätzt» dabei.
+- **Drawdown-Kurve:** Die Kurve unter «Performance → Risiko» zeigt jetzt jeden Tag. Bisher fehlte oft der Tiefpunkt, und sie passte nicht zur Kennzahl «Max Drawdown».
+- **Smart Money:** Die Details nennen die Fonds beim Namen statt «[object Object]».
+- **Watchlist:** Der Seitentitel nennt keine feste Anzahl Kriterien mehr. Sie hängt von der Aktie ab.
 
 ## [0.73.1] — 2026-12-31
 

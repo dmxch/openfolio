@@ -29,7 +29,7 @@ export default function Analysis() {
     <div className="pb-10">
       <PageHeader
         title="Watchlist"
-        subtitle="18-Punkte-Kauf-Checkliste · 6 Kategorien"
+        subtitle="Kauf-Checkliste je Aktie"
         showSearch={false}
         showBell={false}
         actions={

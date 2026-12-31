@@ -405,7 +405,7 @@ export default function PortfolioTable({
     { key: 'fx_return_pct', label: 'FX %', align: 'right', title: 'Währungsanteil der CHF-Rendite (Wechselkurs-Effekt seit Kauf; nur Fremdwährungs-Titel)', noSort: true },
     { key: 'pnl_chf', label: 'Perf CHF', align: 'right', title: 'Performance inkl. Transaktionsgebühren', hideMobile: true },
     { key: 'mansfield_rs', label: <G term="MRS">MRS</G>, align: 'right', title: 'Mansfield Relative Stärke', hideMobile: true },
-    { key: 'setup', label: 'Score', align: 'center', title: '18-Punkte Kauf-Checkliste', hideMobile: true },
+    { key: 'setup', label: 'Score', align: 'center', title: 'Kauf-Checkliste: erfüllte Kriterien', hideMobile: true },
     { key: 'buy_date', label: 'Seit', align: 'right', hideMobile: true },
     { key: 'alerts', label: '', align: 'center', title: 'Preis-Alarme', hideMobile: true, noSort: true },
     { key: 'notes', label: '', align: 'center', title: 'Notizen', hideMobile: true, noSort: true },

@@ -78,7 +78,8 @@ export default function FundamentalCharts({ ticker }) {
   const metrics = []
   if (profile?.trailingPE != null) metrics.push({ label: 'KGV', value: profile.trailingPE.toFixed(1) })
   if (profile?.forwardPE != null) metrics.push({ label: 'Fwd-KGV', value: profile.forwardPE.toFixed(1) })
-  if (profile?.dividendYield != null) metrics.push({ label: 'Div-Rendite', value: `${(profile.dividendYield * 100).toFixed(2)}%` })
+  // yfinance 1.x liefert dividendYield bereits in Prozent (0.32 = 0.32 %), nicht als Bruch.
+  if (profile?.dividendYield != null) metrics.push({ label: 'Div-Rendite', value: `${profile.dividendYield.toFixed(2)}%` })
   if (profile?.beta != null) metrics.push({ label: 'Beta', value: profile.beta.toFixed(2) })
   if (profile?.marketCap != null) metrics.push({ label: 'Marktkap.', value: formatMCap(profile.marketCap) })
 

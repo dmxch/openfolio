@@ -35,6 +35,7 @@ async def portfolio_history(
     benchmark: str = Query(default="^GSPC", pattern=r"^[\^A-Z0-9.\-=]{1,20}$"),
     bucket_id: uuid.UUID | None = Query(default=None),
     liquid: bool = Query(default=False),
+    raw: bool = Query(default=False),
 ):
     """Indexierte Tageskurve (cash-flow-bereinigt) Portfolio vs Benchmark.
 
@@ -44,6 +45,9 @@ async def portfolio_history(
 
     liquid=true schliesst Cash/Vorsorge aus (nur Rendite-Risikobuch) — fuer
     Konsistenz mit den Risiko-Kennzahlen (die ebenfalls liquid rechnen).
+
+    raw=true liefert jeden Tag statt des 5-Tage-Rasters. Extremwerte wie der
+    Tiefpunkt eines Drawdowns stimmen nur auf der vollen Reihe.
 
     Limit 30/min (statt frueher 5/min): die Performance-Seite faechert dieses
     Endpoint ueber Equity-Curve + Drawdown-Chart und pro aufgeklapptem Bucket auf;
@@ -59,7 +63,8 @@ async def portfolio_history(
     if not end:
         end = datetime.date.today()
     return await get_portfolio_history(
-        db, start, end, benchmark, user_id=user.id, bucket_id=bucket_id, liquid=liquid
+        db, start, end, benchmark, user_id=user.id, bucket_id=bucket_id, liquid=liquid,
+        downsample=not raw,
     )
 
 
