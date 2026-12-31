@@ -228,7 +228,7 @@ Diese Antworten betreffen gültige Eingaben, die der Server trotzdem ablehnt.
 | POST | `/transactions` | **Scope `write`** — Transaktion direkt buchen (volle Paritaet zum UI). Caller-seitiger Dedup-Check erwartet. Eine passende offene Pending-Order (gleicher Ticker/Seite, exakt gleiche Stueckzahl, ±35d) wird dabei automatisch auf `filled` gesetzt + verlinkt — kein separates `/fill` noetig |
 | PUT | `/transactions/{txn_id}` | **Scope `write`** — Transaktion aendern (Position/Ticker/Typ nicht aenderbar) |
 | DELETE | `/transactions/{txn_id}` | **Scope `write`** — Transaktion loeschen (Positions-Wirkung wird rueckgaengig gemacht) |
-| GET | `/dividends/pending?status=pending&limit=50` | Pending-Dividenden mit historischer FX am Ex-Date |
+| GET | `/dividends/pending?status=pending&limit=50` | Pending-Dividenden mit historischer FX am Ex-Date. `withholding_estimated` ist `true`, wenn `withholding_pct` weder aus der ISIN noch aus einem eigenen Wert der Position stammt |
 | GET | `/dividends/count` | Counter für pending Dividenden (Sidebar-Badge) |
 | GET | `/private-equity` | Aktive PE-Beteiligungen + Summary |
 | GET | `/private-equity/{holding_id}` | Detail einer Beteiligung inkl. Valuations + Dividends |
