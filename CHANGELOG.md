@@ -7,6 +7,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.73.2] — 2026-12-31
+
 ### Behoben
 
 - **Import-Vorschau:** Das Ticker-Feld neuer Positionen ist breiter. Bisher war die Endung des Symbols (zum Beispiel `.SW`) neben dem Schild «NEU» abgeschnitten.
