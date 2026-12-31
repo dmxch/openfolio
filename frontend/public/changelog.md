@@ -7,6 +7,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.73.0] — 2026-12-31
+
 ### Hinzugefügt
 
 - **Hinweis bei Positionen ohne passenden Kurs.** Die Portfolio-Seite nennt Titel, für deren Symbol es keinen aktuellen Kurs gibt oder deren Kurs in einer anderen Währung ist als die Position. OpenFolio schlägt andere Handelsplätze vor. Mit einem Klick übernimmst du einen davon, danach rechnet OpenFolio Depotwert und Verlauf neu. Findet sich keiner, pflegst du den Kurs selbst.

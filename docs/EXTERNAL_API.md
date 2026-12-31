@@ -2795,7 +2795,7 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
-### Unveröffentlicht — Symbole ohne passenden Kurs
+### v0.73 — Symbole ohne passenden Kurs
 
 - Neu: `GET /portfolio/symbol-issues`, `GET /stock/{ticker}/alternatives` und
   `POST /import/resolve-symbols`.
