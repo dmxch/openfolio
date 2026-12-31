@@ -10,6 +10,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - **Import-Vorschau:** Das Ticker-Feld neuer Positionen ist breiter. Bisher war die Endung des Symbols (zum Beispiel `.SW`) neben dem Schild «NEU» abgeschnitten.
+- **Import:** Tragen zwei neue Positionen denselben Ticker, behält jede ihren eigenen Typ. Bisher konnte zum Beispiel eine Aktie als ETF angelegt werden.
 
 ## [0.73.1] — 2026-12-31
 

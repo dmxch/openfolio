@@ -487,8 +487,9 @@ export default function ImportWizard({ onClose, onSuccess }) {
       // liquide Typen; PE/RE/Pension werden auto auf System-Bucket gemappt.
       const liquidTypes = new Set(['stock', 'etf', 'bond', 'crypto', 'commodity', 'cash'])
       const newPositions = (preview.new_positions || []).map(np => {
+        // Nur über den Schlüssel: Denselben Ticker können zwei Positionen tragen.
         const txn = preview.transactions.find(t =>
-          (t.ticker === np.ticker || (t.isin || t.ticker) === np.key) && t.suggested_asset_type
+          (t.isin || t.ticker) === np.key && t.suggested_asset_type
         )
         const enriched = txn ? { ...np, suggested_type: txn.suggested_asset_type } : np
         if (
