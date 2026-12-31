@@ -977,13 +977,13 @@ export default function ImportWizard({ onClose, onSuccess }) {
               {previewPager}
               <div className="rounded-lg border border-border">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1200px] text-xs">
+                  <table className="w-full min-w-[1250px] text-xs">
                     <thead>
                       <tr className="border-b border-border text-text-muted bg-card-alt/30">
                         <th className="text-left p-2 font-medium w-10 max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-card">#</th>
                         <th className="text-left p-2 font-medium w-[110px]">Datum</th>
                         <th className="text-left p-2 font-medium w-[90px]">Typ</th>
-                        <th className="text-left p-2 font-medium w-[100px]">Ticker</th>
+                        <th className="text-left p-2 font-medium w-[150px]">Ticker</th>
                         <th className="text-left p-2 font-medium">Name</th>
                         <th className="text-right p-2 font-medium w-[75px]">Anzahl</th>
                         <th className="text-right p-2 font-medium w-[90px]">Kurs</th>
@@ -1066,11 +1066,11 @@ export default function ImportWizard({ onClose, onSuccess }) {
                                   aria-label="Ticker"
                                   value={txn.ticker || ''}
                                   onChange={(e) => updateField(idx, 'ticker', e.target.value)}
-                                  className={`${INPUT} w-24 font-mono`}
+                                  className={`${INPUT} min-w-24 font-mono`}
                                   placeholder="Ticker"
                                 />
                                 {isNew && (
-                                  <span className="text-[9px] font-bold bg-primary/20 text-primary px-1 rounded">NEU</span>
+                                  <span className="shrink-0 text-[9px] font-bold bg-primary/20 text-primary px-1 rounded">NEU</span>
                                 )}
                               </div>
                             </td>
