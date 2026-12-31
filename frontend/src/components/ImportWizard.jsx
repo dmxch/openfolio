@@ -99,6 +99,18 @@ function withSymbol(np, symbol) {
   return { ...np, yfinance_ticker: symbol, ...(np.isin ? { ticker: symbol } : {}) }
 }
 
+// Übernimmt neue Symbole ({ key: symbol }) in die Positionen und in die Zeilen der
+// Tabelle. Zeilen ohne ISIN bleiben: Ihr Ticker ist der Schlüssel zur Position.
+function applySymbols(preview, symbols) {
+  return {
+    ...preview,
+    new_positions: preview.new_positions.map((np) => (symbols[np.key] ? withSymbol(np, symbols[np.key]) : np)),
+    transactions: preview.transactions.map((txn) => (
+      txn.is_new_position && txn.isin && symbols[txn.isin] ? { ...txn, ticker: symbols[txn.isin] } : txn
+    )),
+  }
+}
+
 function SymbolCheckStatus({ check, onPick }) {
   if (check.total === 0) return null
   const results = Object.values(check.results)
@@ -228,22 +240,17 @@ export default function ImportWizard({ onClose, onSuccess }) {
         done: Math.min(prev.total, prev.done + batch.length),
         results: { ...prev.results, ...byKey },
       }))
-      setPreview((prev) => prev && ({
-        ...prev,
-        new_positions: prev.new_positions.map((np) => (
-          byKey[np.key]?.status === 'replaced' ? withSymbol(np, byKey[np.key].symbol) : np
-        )),
-      }))
+      const replaced = Object.fromEntries(
+        Object.values(byKey).filter((r) => r.status === 'replaced').map((r) => [r.key, r.symbol]),
+      )
+      setPreview((prev) => prev && applySymbols(prev, replaced))
     }
   }, [])
 
   useEffect(() => () => { symbolRunRef.current += 1 }, [])
 
   const pickSymbol = (key, symbol) => {
-    setPreview((prev) => ({
-      ...prev,
-      new_positions: prev.new_positions.map((np) => (np.key === key ? withSymbol(np, symbol) : np)),
-    }))
+    setPreview((prev) => applySymbols(prev, { [key]: symbol }))
     setSymbolCheck((prev) => ({
       ...prev,
       results: { ...prev.results, [key]: { ...prev.results[key], status: 'replaced', symbol } },

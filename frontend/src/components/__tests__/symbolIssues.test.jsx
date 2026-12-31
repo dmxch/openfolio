@@ -77,6 +77,7 @@ describe('Symbolprüfung in der Import-Vorschau', () => {
   const txn = (isin, ticker) => ({
     date: '2026-01-05', type: 'buy', ticker, isin, name: ticker, shares: 1, price_per_share: 10, currency: 'CHF',
     fx_rate_to_chf: 1, fees_chf: 0, taxes_chf: 0, total_chf: 10, suggested_asset_type: 'etf', confidence: 1,
+    is_new_position: true,
   })
 
   async function openPreview(resolve) {
@@ -97,6 +98,8 @@ describe('Symbolprüfung in der Import-Vorschau', () => {
     await screen.findByText(/Neue Positionen werden erstellt/)
   }
 
+  const rowTickers = () => screen.getAllByLabelText('Ticker').map((input) => input.value)
+
   async function confirmed() {
     fireEvent.click(screen.getByRole('button', { name: /Transaktionen importieren/ }))
     await waitFor(() => expect(apiPost.mock.calls.some(([url]) => url === '/import/confirm')).toBe(true))
@@ -110,9 +113,12 @@ describe('Symbolprüfung in der Import-Vorschau', () => {
       { key: 'XYZ', status: 'no_price', symbol: 'XYZ', currency: null, alternatives: [{ ...OFFER, symbol: 'XYZ.SW', same_security: false }] },
     ])
     expect(await screen.findByText(/ABC\.L → ABC\.SW/)).toBeTruthy()
+    // Die Tabelle zeigt dasselbe Symbol wie die Liste der neuen Positionen.
+    expect(rowTickers()).toEqual(['ABC.SW', 'XYZ'])
     fireEvent.click(screen.getByRole('button', { name: /XYZ\.SW/ }))
     expect(screen.queryByText(/keinen aktuellen Kurs/)).toBeNull()
     // Ohne ISIN hält der Ticker die Verbindung zur Buchung, darum bleibt er.
+    expect(rowTickers()).toEqual(['ABC.SW', 'XYZ'])
     expect(await confirmed()).toEqual([['ABC.SW', 'ABC.SW'], ['XYZ', 'XYZ.SW']])
   })
 
