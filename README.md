@@ -324,8 +324,8 @@ docker compose -f docker-compose.monitoring.yml up -d
 | `ADMIN_EMAIL` | E-Mail für den Admin-Bootstrap (siehe unten) | — |
 | `ADMIN_PASSWORD` | Passwort für den Admin-Bootstrap (siehe unten) | — |
 | `FMP_SYSTEM_API_KEY` | Financial Modeling Prep (optional, Holdings von US-ETFs, US-Fundamentaldaten/Estimates; ohne diesen Wert gilt für globale Abrufe der Key eines Admin-Kontos, pro User in den Einstellungen setzbar) | — |
-| `FRED_API_KEY` | Federal Reserve (optional, Makro-Indikatoren) | — |
-| `FINNHUB_API_KEY` | Finnhub (optional, EPS-/Quartals-Scanner) | — |
+| `FRED_SYSTEM_API_KEY` | Federal Reserve (optional, Makro-Indikatoren; ohne diesen Wert gilt für globale Abrufe der Key eines Admin-Kontos, pro User in den Einstellungen setzbar) | — |
+| `FINNHUB_SYSTEM_API_KEY` | Finnhub (optional, EPS-/Quartals-Scanner; ohne diesen Wert nutzt der Scanner yfinance) | — |
 | `GRAFANA_USER` / `GRAFANA_PASSWORD` | Grafana-Admin (optional) | admin / openfolio |
 
 Datenbank-, JWT- und Encryption-Secrets generiert `init.sh` automatisch. Neue env-Settings müssen in **beide**
