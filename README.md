@@ -35,7 +35,7 @@ alles auf der eigenen Infrastruktur, multi-user-fähig und mit feldweise verschl
 
 | | |
 |---|---|
-| 🔍 **Echtes UCITS-ETF-Look-Through** | Schaut durch die ETF-Hülle bis auf den Einzeltitel — **Sektor- *und* Länder-Durchsicht** (z.B. EIMI: Taiwan/Korea/China sichtbar statt einer einzigen Zeile). Issuer-nativer Holding-Sektor hebt die Coverage von 0,7 % auf 100 %. Die Daten stammen direkt aus den Holdings-Dateien der unterstützten Emittenten, die Abdeckung steht bei jedem ETF. |
+| 🔍 **Echtes UCITS-ETF-Look-Through** | Schaut durch die ETF-Hülle bis auf den Einzeltitel — **Sektor- *und* Länder-Durchsicht** (z.B. EIMI: Taiwan/Korea/China sichtbar statt einer einzigen Zeile). Issuer-nativer Holding-Sektor hebt die Coverage von 0,7 % auf 100 %. Die Daten stammen direkt aus den Holdings-Dateien der unterstützten Emittenten. US-ETFs laufen über FMP: Sie brauchen einen eigenen FMP-Key und zeigen keine Länder. Die Abdeckung steht bei jedem ETF. |
 | 🔒 **Self-hosted & daten-souverän** | Läuft komplett auf deiner Maschine (Docker Compose). Das Portfolio verlässt nie die eigene Infrastruktur — alle Ports sind standardmässig an `localhost` gebunden, sogar die Schriften sind self-hosted (keine Google-Fonts-CDN). |
 | 🇨🇭 **Schweizer Buchhaltungs-Korrektheit** | CHF-First, Swissquote-/IBKR-Parser, Quellensteuer-Auflösung pro Dividende, korrekte FX **zum Kaufzeitpunkt**, T-Bill-/Geldmarkt-ETFs als Cash, SARON-Hypotheken, GBX/Pence sauber behandelt (nie aus dem Suffix geraten). |
 | 📐 **Test-gepinnte Performance-Mathematik** | XIRR (geldgewichtet) + Modified Dietz als doppelter Standard, OLS-Faktor-Decomposition, korrekter Drawdown auf rekonstruierter Indexreihe. Die Rendite-Definitionen sind durch eine **56-Fälle-Golden-Master-Suite** gegen stillen Definitions-Drift abgesichert — eine Vertrauens-Garantie, die selbst Bezahl-Tools selten bieten. |
@@ -45,7 +45,7 @@ alles auf der eigenen Infrastruktur, multi-user-fähig und mit feldweise verschl
 ### Wie sich OpenFolio einordnet
 
 - **vs. Cloud-SaaS-Tracker** (Parqet, getquin, Sharesight, Snowball): bequem und ohne eigenen Server, dafür liegen deine Daten beim Anbieter. OpenFolio läuft auf deiner Infrastruktur und ist auf die Schweiz ausgerichtet, mit CHF als Basis, Säule 3a und SARON-Hypotheken.
-- **vs. OSS-Self-Hosted-Peers** (Ghostfolio, Portfolio Performance, Maybe, Wealthfolio): vergleichbare Buchhaltung. Ghostfolio teilt ETFs ebenfalls automatisch auf, mit Daten von Trackinsight und Yahoo Finance. OpenFolio liest dafür die Dateien der Emittenten und bringt 14 Smart-Money-Quellen, Faktor-Decomposition und einen Forward-Return-Backtest mit.
+- **vs. OSS-Self-Hosted-Peers** (Ghostfolio, Portfolio Performance, Maybe, Wealthfolio): vergleichbare Buchhaltung. Ghostfolio teilt ETFs ebenfalls automatisch auf, mit Daten von Trackinsight und Yahoo Finance. OpenFolio liest dafür die Dateien der Emittenten (US-ETFs über FMP) und bringt 14 Smart-Money-Quellen, Faktor-Decomposition und einen Forward-Return-Backtest mit.
 - **vs. CH-Anbieter** (VIAC, finpension, True Wealth, Swissquote): geschlossene Produkt-Silos für die eigenen Vehikel — kein broker-übergreifendes Gesamtbild, keine Research, kein Self-Hosting.
 - **vs. Research-/Pro-Tools** (Koyfin, Bloomberg, TradingView, Portfolio Visualizer): tief, aber teuer, cloud-gebunden und nicht auf dein eigenes CHF-Portfolio zugeschnitten.
 
@@ -323,7 +323,7 @@ docker compose -f docker-compose.monitoring.yml up -d
 |---|---|---|
 | `ADMIN_EMAIL` | E-Mail für den Admin-Bootstrap (siehe unten) | — |
 | `ADMIN_PASSWORD` | Passwort für den Admin-Bootstrap (siehe unten) | — |
-| `FMP_API_KEY` | Financial Modeling Prep (optional, US-Fundamentaldaten/Estimates; auch pro User setzbar) | — |
+| `FMP_SYSTEM_API_KEY` | Financial Modeling Prep (optional, Holdings von US-ETFs, US-Fundamentaldaten/Estimates; ohne diesen Wert gilt für globale Abrufe der Key eines Admin-Kontos, pro User in den Einstellungen setzbar) | — |
 | `FRED_API_KEY` | Federal Reserve (optional, Makro-Indikatoren) | — |
 | `FINNHUB_API_KEY` | Finnhub (optional, EPS-/Quartals-Scanner) | — |
 | `GRAFANA_USER` / `GRAFANA_PASSWORD` | Grafana-Admin (optional) | admin / openfolio |
