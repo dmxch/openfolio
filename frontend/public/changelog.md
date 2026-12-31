@@ -7,6 +7,12 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.73.1] — 2026-12-31
+
+### Behoben
+
+- **Import-Vorschau zeigt überall dasselbe Symbol.** Hat OpenFolio beim Import den Handelsplatz angepasst, stand das neue Symbol nur in der Liste der neuen Positionen. Die Tabelle mit den Transaktionen zeigte weiter das alte.
+
 ## [0.73.0] — 2026-12-31
 
 ### Hinzugefügt
