@@ -1510,8 +1510,9 @@ Vorsorge-Konten werden manuell gepflegt — `cost_basis_chf` entspricht stets
 Liefert für jede aktive Stock/ETF-Position des Users den nächsten
 Earnings-Termin im konfigurierbaren Fenster. Primärquelle ist
 [Finnhub](https://finnhub.io) (strukturiert, `bmo`/`amc`/`dmh`, EPS- und
-Revenue-Schätzungen, `is_confirmed`). Fällt Finnhub aus oder ist kein
-`FINNHUB_API_KEY` gesetzt, wird auf yfinance zurückgefallen — dann ist
+Revenue-Schätzungen, `is_confirmed`). Fällt Finnhub aus oder hat der
+User in seinen Einstellungen keinen Finnhub-Key hinterlegt (der System-Key
+gilt hier nicht), wird auf yfinance zurückgefallen — dann ist
 `earnings_time` immer `"unknown"` und `eps_estimate`/`revenue_estimate_usd`
 sind `null`.
 
