@@ -35,7 +35,7 @@ alles auf der eigenen Infrastruktur, multi-user-fähig und mit feldweise verschl
 
 | | |
 |---|---|
-| 🔍 **Echtes UCITS-ETF-Look-Through** | Schaut durch die ETF-Hülle bis auf den Einzeltitel — **Sektor- *und* Länder-Durchsicht** (z.B. EIMI: Taiwan/Korea/China sichtbar statt einer einzigen Zeile). Issuer-nativer Holding-Sektor hebt die Coverage von 0,7 % auf 100 %. Kein anderes OSS-Tool macht das; US-lastige Tools sind ausgerechnet fürs UCITS-Depot blind. |
+| 🔍 **Echtes UCITS-ETF-Look-Through** | Schaut durch die ETF-Hülle bis auf den Einzeltitel — **Sektor- *und* Länder-Durchsicht** (z.B. EIMI: Taiwan/Korea/China sichtbar statt einer einzigen Zeile). Issuer-nativer Holding-Sektor hebt die Coverage von 0,7 % auf 100 %. Die Daten stammen direkt aus den Holdings-Dateien der unterstützten Emittenten, die Abdeckung steht bei jedem ETF. |
 | 🔒 **Self-hosted & daten-souverän** | Läuft komplett auf deiner Maschine (Docker Compose). Das Portfolio verlässt nie die eigene Infrastruktur — alle Ports sind standardmässig an `localhost` gebunden, sogar die Schriften sind self-hosted (keine Google-Fonts-CDN). |
 | 🇨🇭 **Schweizer Buchhaltungs-Korrektheit** | CHF-First, Swissquote-/IBKR-Parser, Quellensteuer-Auflösung pro Dividende, korrekte FX **zum Kaufzeitpunkt**, T-Bill-/Geldmarkt-ETFs als Cash, SARON-Hypotheken, GBX/Pence sauber behandelt (nie aus dem Suffix geraten). Internationale Tracker ignorieren die Schweiz strukturell. |
 | 📐 **Test-gepinnte Performance-Mathematik** | XIRR (geldgewichtet) + Modified Dietz als doppelter Standard, OLS-Faktor-Decomposition, korrekter Drawdown auf rekonstruierter Indexreihe. Die Rendite-Definitionen sind durch eine **56-Fälle-Golden-Master-Suite** gegen stillen Definitions-Drift abgesichert — eine Vertrauens-Garantie, die selbst Bezahl-Tools selten bieten. |
@@ -45,7 +45,7 @@ alles auf der eigenen Infrastruktur, multi-user-fähig und mit feldweise verschl
 ### Wie sich OpenFolio einordnet
 
 - **vs. Cloud-SaaS-Tracker** (Parqet, getquin, Sharesight, Snowball): die ignorieren die Schweiz strukturell und halten deine Daten in ihrer Cloud — OpenFolio läuft auf deiner Infrastruktur, in CHF.
-- **vs. OSS-Self-Hosted-Peers** (Ghostfolio, Portfolio Performance, Maybe, Wealthfolio): vergleichbare Buchhaltung, aber keiner macht echtes ETF-Look-Through oder bündelt 14 Smart-Money-Quellen + Faktor-Decomposition + Forward-Return-Backtest.
+- **vs. OSS-Self-Hosted-Peers** (Ghostfolio, Portfolio Performance, Maybe, Wealthfolio): vergleichbare Buchhaltung. Ghostfolio teilt ETFs ebenfalls automatisch auf, mit Daten von Trackinsight und Yahoo Finance. OpenFolio liest dafür die Dateien der Emittenten und bringt 14 Smart-Money-Quellen, Faktor-Decomposition und einen Forward-Return-Backtest mit.
 - **vs. CH-Anbieter** (VIAC, finpension, True Wealth, Swissquote): geschlossene Produkt-Silos für die eigenen Vehikel — kein broker-übergreifendes Gesamtbild, keine Research, kein Self-Hosting.
 - **vs. Research-/Pro-Tools** (Koyfin, Bloomberg, TradingView, Portfolio Visualizer): tief, aber teuer, cloud-gebunden und nicht auf dein eigenes CHF-Portfolio zugeschnitten.
 
