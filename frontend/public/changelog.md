@@ -7,6 +7,23 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- **Hinweis bei Positionen ohne passenden Kurs.** Die Portfolio-Seite nennt Titel, für deren Symbol es keinen aktuellen Kurs gibt oder deren Kurs in einer anderen Währung ist als die Position. OpenFolio schlägt andere Handelsplätze vor. Mit einem Klick übernimmst du einen davon, danach rechnet OpenFolio Depotwert und Verlauf neu. Findet sich keiner, pflegst du den Kurs selbst.
+- **Der Import prüft die Kurse neuer Positionen.** Hat ein Symbol keinen aktuellen Kurs oder einen in der falschen Währung, sucht OpenFolio über die ISIN den passenden Handelsplatz und zeigt die Änderung in der Vorschau. Ohne ISIN schlägt es Alternativen vor, und du wählst. Dafür fragt es die ISIN bei OpenFIGI (`api.openfigi.com`) ab.
+- **API:** `GET /portfolio/symbol-issues`, `GET /stock/{ticker}/alternatives` und `POST /import/resolve-symbols`.
+
+### Geändert
+
+- **Ticker-Suche:** Handelsplätze, für die es oft keine Kurse gibt, stehen am Schluss. Die Warnung beim Erfassen einer Transaktion schlägt gleich andere Handelsplätze vor.
+- **Mail zu fehlenden Kursen:** Einen Titel ganz ohne Kurs meldet OpenFolio dem Betreiber nur noch einmal statt täglich. Veraltete Kurse und ein Ausfall des Kurs-Feeds stehen weiterhin jeden Tag in der Mail.
+
+### Behoben
+
+- **Swissquote-Import wählt bei Käufen in CHF die Schweizer Börse.** Bisher bestimmte das Land der ISIN die Börse. Ein irischer ETF, gekauft in CHF an der SIX, bekam so das Londoner Symbol. Dessen Kurs in Pfund zählte als Franken, oder es gab gar keinen Kurs. Bestehende Positionen ändert OpenFolio nicht von selbst, der Hinweis auf der Portfolio-Seite nennt sie.
+- **Import verwechselt gleiche Kürzel nicht mehr.** Ein Kauf von `CFR` in USD wurde auf eine Position `CFR.SW` in CHF gebucht, obwohl es zwei verschiedene Unternehmen sind. Jetzt müssen ISIN oder Währung zusammenpassen, sonst entsteht eine neue Position.
+- **Neues Symbol wirkt sofort.** Änderst du den Yahoo-Ticker einer Position, holt OpenFolio den Kurs gleich und rechnet auch den bisherigen Verlauf neu.
+
 ## [0.72.2] — 2026-12-30
 
 ### Behoben

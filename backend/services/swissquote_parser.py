@@ -55,7 +55,8 @@ SQ_COLS = {
     "account_currency": "Währung",
 }
 
-# ISIN prefix to yfinance suffix
+# Börsenendung, wenn die Handelswährung keine Aussage erlaubt. Die ISIN nennt das Land
+# des Emittenten, nicht die Börse: Irische und Luxemburger Fonds handeln überall.
 ISIN_SUFFIX = {
     "CH": ".SW",
     "IE": ".L",
@@ -176,11 +177,15 @@ def _isin_to_suffix(isin: str) -> str:
 def _map_ticker(symbol: str, isin: str, currency: str = "") -> str:
     """Map Swissquote symbol to yfinance ticker using ISIN and currency.
 
+    CHF means SIX, whatever the ISIN country: an Irish ETF bought in CHF is
+    VWRL.SW, not VWRL.L. The GBP price of VWRL.L would count as CHF.
     For Canadian ISINs (CA*): currency CAD → .TO (TSX), currency USD → no suffix (NYSE).
     """
     if not symbol:
         return ""
     symbol = symbol.strip()
+    if isin and currency.upper() == "CHF":
+        return symbol if symbol.endswith(".SW") else symbol + ".SW"
     # Canadian stocks: suffix depends on trading currency
     if isin and isin[:2].upper() == "CA" and currency.upper() == "USD":
         return symbol  # NYSE listing, no suffix

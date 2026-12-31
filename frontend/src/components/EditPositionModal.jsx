@@ -29,9 +29,9 @@ function looksLikeMarketSymbol(ticker) {
   return /^[A-Z][A-Z0-9.\-]{1,11}$/.test(t)
 }
 
-export default function EditPositionModal({ position, onClose, onSaved }) {
+export default function EditPositionModal({ position, initialTab = 'stammdaten', onClose, onSaved }) {
   useScrollLock(true)
-  const [tab, setTab] = useState('stammdaten')
+  const [tab, setTab] = useState(initialTab)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)

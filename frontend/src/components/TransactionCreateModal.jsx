@@ -5,6 +5,7 @@ import useScrollLock from '../hooks/useScrollLock'
 import useFocusTrap from '../hooks/useFocusTrap'
 import { authFetch } from '../hooks/useApi'
 import TickerAutocomplete from './TickerAutocomplete'
+import SymbolAlternatives from './SymbolAlternatives'
 import DateInput from './DateInput'
 import backdropClose from '../lib/backdropClose'
 import { localDateStr } from '../lib/format'
@@ -108,6 +109,8 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
   const [fxLoading, setFxLoading] = useState(false)
   const [buckets, setBuckets] = useState([])
   const [noPriceTicker, setNoPriceTicker] = useState(null)
+  // Das Suchfeld führt seinen Text selbst. Ein neuer key übernimmt einen Vorschlag.
+  const [pickCount, setPickCount] = useState(0)
 
   // Buckets laden — fuer Auto-Create einer neuen Position bei unbekanntem Ticker.
   useEffect(() => {
@@ -158,6 +161,17 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
       const known = NEW_POSITION_TYPES.some((t) => t.value === item.type)
       setForm((f) => ({ ...f, asset_type: known ? item.type : 'stock' }))
     }
+  }
+
+  const handlePickAlternative = (alternative) => {
+    handleSelectItem({
+      ...selectedItem,
+      ticker: alternative.symbol,
+      name: alternative.name || selectedItem.name,
+      type: form.asset_type,
+      currency: alternative.currency,
+    })
+    setPickCount((n) => n + 1)
   }
 
   // Die Suche bietet auch Handelsplätze ohne aktuelle Kurse an. Vor dem Anlegen
@@ -313,6 +327,7 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2 sm:col-span-1">
               <TickerAutocomplete
+                key={pickCount}
                 positions={positions}
                 value={selectedItem}
                 onChange={handleSelectItem}
@@ -323,11 +338,13 @@ export default function TransactionCreateModal({ positions, initial, onSave, onC
                 {noPriceTicker && noPriceTicker === tickerToCheck && (
                   <div className="mt-2 flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2">
                     <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    <span className="min-w-0 break-words">
-                      Für {noPriceTicker} gibt es zurzeit keinen aktuellen Kurs. Die Position zeigt dann nur den
-                      Einstandswert. Suche nach dem Namen und wähle wenn möglich einen anderen Handelsplatz, zum
-                      Beispiel .SW, .DE oder .L.
-                    </span>
+                    <div className="min-w-0 break-words space-y-2">
+                      <p>
+                        Für {noPriceTicker} gibt es zurzeit keinen aktuellen Kurs. Die Position zeigt dann nur den
+                        Einstandswert. Wähle wenn möglich den Handelsplatz, an dem du gekauft hast:
+                      </p>
+                      <SymbolAlternatives ticker={noPriceTicker} name={selectedItem.name} onPick={handlePickAlternative} />
+                    </div>
                   </div>
                 )}
               </div>

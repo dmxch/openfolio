@@ -15,17 +15,19 @@ from models.position import AssetType
 from models.user import User
 from api.portfolio import invalidate_portfolio_cache
 from api.validation import BookingDate
-from constants.limits import RL_READ
+from constants.limits import RL_READ, RL_WRITE
 from services.import_service import (
     MARKET_PRICED_TYPES,
     ImportPreview,
     analyze_csv_structure,
+    yahoo_symbol_for,
     add_preview_warnings,
     confirm_import,
     decode_csv_bytes,
     parse_csv,
 )
 from services import cache_service
+from services import symbol_resolver_service
 from services.recalculate_service import recalculate_all_positions
 from services.snapshot_trigger import trigger_snapshot_regen
 from api.auth import limiter
@@ -189,6 +191,41 @@ class ConfirmRequest(BaseModel):
     transactions: list[ImportTransaction] = Field(max_length=5000)
     new_positions: list[ImportNewPosition] = Field(default=[], max_length=500)
     fx_transactions: list[ImportFxTransaction] = Field(default=[], max_length=5000)
+
+
+class ResolveSymbolItem(BaseModel):
+    """Neue Position aus der Vorschau, deren Yahoo-Symbol geprüft wird."""
+    key: str = Field(max_length=50)
+    # Freitext wie bei /confirm: Ein «BRK B» soll nicht den ganzen Aufruf ablehnen.
+    ticker: str = Field(max_length=30)
+    isin: str | None = Field(default=None, max_length=20)
+    currency: str = Field(max_length=10)
+    name: str | None = Field(default=None, max_length=200)
+
+
+class ResolveSymbolsRequest(BaseModel):
+    positions: list[ResolveSymbolItem] = Field(min_length=1, max_length=10)
+
+
+async def resolve_import_symbols(db: AsyncSession, user_id: uuid.UUID, data: ResolveSymbolsRequest) -> list[dict]:
+    """Gemeinsame Logik von /import/resolve-symbols, intern und extern."""
+    queries = [
+        symbol_resolver_service.SymbolQuery(yahoo_symbol_for(p.ticker) or p.ticker, p.isin, p.currency, p.name)
+        for p in data.positions
+    ]
+    async with symbol_resolver_service.user_slot(db, user_id):
+        results = await symbol_resolver_service.resolve_symbols(db, queries)
+    return [{"key": p.key, **result} for p, result in zip(data.positions, results)]
+
+
+@router.post("/resolve-symbols")
+@limiter.limit(RL_WRITE)
+async def resolve_symbols_route(
+    request: Request, data: ResolveSymbolsRequest,
+    db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user),
+) -> list[dict]:
+    """Prüft die Yahoo-Symbole neuer Positionen vor dem Import. Schreibt nichts."""
+    return await resolve_import_symbols(db, user.id, data)
 
 
 @router.post("/confirm", status_code=201)

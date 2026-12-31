@@ -1,18 +1,21 @@
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import limiter
-from api.validation import MarketTicker, is_market_ticker
+from api.validation import CurrencyCode, MarketTicker, is_market_ticker
 from auth import get_current_user
-from constants.limits import RL_SEARCH, RL_TICKER_READ
+from constants.exchange_suffix import is_thin_venue
+from constants.limits import RL_SEARCH, RL_TICKER_READ, RL_WRITE
 from db import get_db
 from models.position import Position
 from models.user import User
 from services.cache_service import has_recent_price
 from services.stock_service import get_company_profile
+from services.symbol_resolver_service import SymbolQuery, find_alternatives, user_slot
 from yf_patch import yf_to_thread
 
 logger = logging.getLogger(__name__)
@@ -92,7 +95,8 @@ async def search_ticker(
 
             # yf_to_thread: die Suche wartet am Ticker-Lock (eigener Pool).
             yf_results = await yf_to_thread(_yf_search, query)
-            for item in yf_results:
+            # Handelsplätze mit wenig Kursen zuletzt, sonst bleibt Yahoos Reihenfolge.
+            for item in sorted(yf_results, key=lambda r: is_thin_venue(r["ticker"])):
                 if item["ticker"].upper() not in seen:
                     # Map yfinance quoteType to our asset types
                     qt = item["type"].lower()
@@ -128,6 +132,27 @@ async def price_check(
     """Meldet, ob es für das Symbol einen aktuellen Tageskurs gibt (null = unbekannt)."""
     symbol = ticker.upper()
     return {"ticker": symbol, "has_recent_price": await has_recent_price(db, symbol)}
+
+
+@router.get("/{ticker}/alternatives")
+@limiter.limit(RL_WRITE)  # bis zu 16 Prüfungen bei Yahoo je Aufruf
+async def alternatives(
+    request: Request,
+    ticker: MarketTicker,
+    isin: str | None = Query(None, max_length=20),
+    currency: Annotated[CurrencyCode | None, Query()] = None,
+    name: str | None = Query(None, max_length=200),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Andere Symbole für denselben Titel, je mit aktuellem Kurs.
+
+    Mit ``currency`` nur Symbole in dieser Währung.
+    """
+    symbol = ticker.upper()
+    async with user_slot(db, user.id):
+        found = await find_alternatives(db, SymbolQuery(symbol, isin, currency, name))
+    return {"ticker": symbol, "alternatives": found}
 
 
 @router.get("/{ticker}/profile")

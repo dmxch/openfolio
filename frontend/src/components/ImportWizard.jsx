@@ -7,6 +7,7 @@ import useScrollLock from '../hooks/useScrollLock'
 import useFocusTrap from '../hooks/useFocusTrap'
 import StopLossWizard from './StopLossWizard'
 import DateInput from './DateInput'
+import { AlternativeButtons } from './SymbolAlternatives'
 import backdropClose from '../lib/backdropClose'
 import Button from './ui/Button'
 
@@ -89,6 +90,60 @@ const OPENFOLIO_TYPES = [
   { value: 'skip', label: 'Überspringen' },
 ]
 
+const SYMBOL_CHECK_TYPES = new Set(['stock', 'etf', 'bond'])
+const SYMBOL_CHECK_BATCH = 5
+
+// Der Import verknüpft Buchung und Position über die ISIN, sonst über den Ticker.
+// Ohne ISIN muss der Ticker darum bleiben, wie die Datei ihn liefert.
+function withSymbol(np, symbol) {
+  return { ...np, yfinance_ticker: symbol, ...(np.isin ? { ticker: symbol } : {}) }
+}
+
+function SymbolCheckStatus({ check, onPick }) {
+  if (check.total === 0) return null
+  const results = Object.values(check.results)
+  const replaced = results.filter((r) => r.status === 'replaced')
+  const unchecked = check.done - results.filter((r) => r.status !== 'unknown').length
+  const open = results.filter((r) => r.status === 'no_price' || r.status === 'currency_mismatch')
+  return (
+    <div className="border-t border-primary/20 pt-3 space-y-3" aria-live="polite">
+      {check.done < check.total && (
+        <p className="flex items-center gap-1.5 text-xs text-text-muted">
+          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+          Kurse werden geprüft: {check.done} von {check.total}. Du kannst auch ohne die Prüfung importieren.
+        </p>
+      )}
+      {replaced.length > 0 && (
+        <p className="text-xs text-text-secondary break-words">
+          Handelsplatz angepasst:{' '}
+          {replaced.map((r) => `${r.from} → ${r.symbol}`).join(', ')}
+        </p>
+      )}
+      {unchecked > 0 && (
+        <p className="text-xs text-text-muted">
+          {unchecked === 1 ? '1 Titel konnte' : `${unchecked} Titel konnten`} nicht geprüft werden. Fehlt nach dem
+          Import ein Kurs, steht ein Hinweis auf der Portfolio-Seite.
+        </p>
+      )}
+      {open.map((r) => (
+        <div key={r.key} className="space-y-1.5">
+          <p className="text-xs text-warning break-words">
+            {r.status === 'currency_mismatch'
+              ? `${r.from} notiert in ${r.currency}, gekauft hast du in einer anderen Währung. Der Wert der Position wäre falsch.`
+              : `Für ${r.from} gibt es keinen aktuellen Kurs.`}
+            {r.alternatives.length > 0
+              ? ' Wähle einen anderen Handelsplatz:'
+              : ' Einen passenden Handelsplatz hat OpenFolio nicht gefunden. Du kannst den Kurs nach dem Import selbst pflegen.'}
+          </p>
+          {r.alternatives.length > 0 && (
+            <AlternativeButtons items={r.alternatives} onPick={(item) => onPick(r.key, item.symbol)} />
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function ImportWizard({ onClose, onSuccess }) {
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
@@ -110,6 +165,8 @@ export default function ImportWizard({ onClose, onSuccess }) {
   const [profileSaved, setProfileSaved] = useState(false)
   const [bucketOptions, setBucketOptions] = useState([])
   const [defaultBucketId, setDefaultBucketId] = useState('')
+  const [symbolCheck, setSymbolCheck] = useState({ done: 0, total: 0, results: {} })
+  const symbolRunRef = useRef(0)
   const fileRef = useRef()
 
   // Lade Buckets fuer Bulk-Bucket-Selector im Confirm-Step.
@@ -141,6 +198,64 @@ export default function ImportWizard({ onClose, onSuccess }) {
 
   const detectedBroker = analysis?.detected_broker
   const isAutoDetected = !!detectedBroker
+
+  // --- Symbolprüfung ---
+  // Läuft neben der Vorschau: Je Titel fallen mehrere Abrufe an, der Import wartet nicht.
+  const checkSymbols = useCallback(async (newPositions) => {
+    const run = ++symbolRunRef.current
+    const items = (newPositions || [])
+      .filter((np) => SYMBOL_CHECK_TYPES.has(np.suggested_type) && np.yfinance_ticker && !np.coingecko_id)
+      .map((np) => ({
+        key: np.key,
+        ticker: np.yfinance_ticker,
+        isin: np.isin || null,
+        currency: np.currency || 'CHF',
+        name: np.name?.slice(0, 200) || null,
+      }))
+    setSymbolCheck({ done: 0, total: items.length, results: {} })
+    for (let i = 0; i < items.length; i += SYMBOL_CHECK_BATCH) {
+      const batch = items.slice(i, i + SYMBOL_CHECK_BATCH)
+      let results = []
+      try {
+        results = await apiPost('/import/resolve-symbols', { positions: batch })
+      } catch { /* Ohne Prüfung bleibt das Symbol aus der Datei. */ }
+      if (symbolRunRef.current !== run) return
+      const byKey = Object.fromEntries(
+        (Array.isArray(results) ? results : []).map((r, n) => [r.key, { ...r, from: batch[n]?.ticker }]),
+      )
+      setSymbolCheck((prev) => ({
+        ...prev,
+        done: Math.min(prev.total, prev.done + batch.length),
+        results: { ...prev.results, ...byKey },
+      }))
+      setPreview((prev) => prev && ({
+        ...prev,
+        new_positions: prev.new_positions.map((np) => (
+          byKey[np.key]?.status === 'replaced' ? withSymbol(np, byKey[np.key].symbol) : np
+        )),
+      }))
+    }
+  }, [])
+
+  useEffect(() => () => { symbolRunRef.current += 1 }, [])
+
+  const pickSymbol = (key, symbol) => {
+    setPreview((prev) => ({
+      ...prev,
+      new_positions: prev.new_positions.map((np) => (np.key === key ? withSymbol(np, symbol) : np)),
+    }))
+    setSymbolCheck((prev) => ({
+      ...prev,
+      results: { ...prev.results, [key]: { ...prev.results[key], status: 'replaced', symbol } },
+    }))
+  }
+
+  const showPreview = useCallback((data) => {
+    setPreview(data)
+    setPreviewPage(0)
+    setStep(4)
+    checkSymbols(data.new_positions)
+  }, [checkSymbols])
 
   // --- Step 1: Upload ---
   const handleFiles = useCallback(async (fileList) => {
@@ -183,9 +298,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
           const parseForm = new FormData()
           parseForm.append('file', firstFile)
           const data = await apiPostFormData('/import/parse', parseForm)
-          setPreview(data)
-          setPreviewPage(0)
-          setStep(4)
+          showPreview(data)
         } else {
           // Batch — process sequentially, merge results
           const progress = validFiles.map(f => ({ name: f.name, status: 'pending' }))
@@ -231,7 +344,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
           }
 
           if (mergedTransactions.length > 0) {
-            setPreview({
+            showPreview({
               source_type: sourceType,
               filename: validFiles.map(f => f.name).join(', '),
               total_rows: mergedTransactions.length,
@@ -239,8 +352,6 @@ export default function ImportWizard({ onClose, onSuccess }) {
               new_positions: mergedNewPositions,
               warnings: mergedWarnings,
             })
-            setPreviewPage(0)
-            setStep(4)
           } else {
             const fileErrors = progress.filter(p => p.status === 'error').map(p => p.error).filter(Boolean)
             const uniqueErrors = [...new Set(fileErrors)]
@@ -260,9 +371,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
           broker_defaults: analysisData.broker_defaults,
           total_chf_formula: analysisData.total_chf_formula || 'standard',
         })
-        setPreview(parseRes)
-        setPreviewPage(0)
-        setStep(4)
+        showPreview(parseRes)
       } else {
         // Unknown broker — only single file allowed
         if (validFiles.length > 1) {
@@ -284,7 +393,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [showPreview])
 
   const handleFile = useCallback((f) => {
     if (f) handleFiles([f])
@@ -326,9 +435,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
         has_forex_pairs: hasForexPairs,
         aggregate_partial_fills: aggregatePartialFills,
       })
-      setPreview(data)
-      setPreviewPage(0)
-      setStep(4)
+      showPreview(data)
     } catch (err) {
       setError(err.message || 'Parsing fehlgeschlagen')
     } finally {
@@ -374,7 +481,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
       const liquidTypes = new Set(['stock', 'etf', 'bond', 'crypto', 'commodity', 'cash'])
       const newPositions = (preview.new_positions || []).map(np => {
         const txn = preview.transactions.find(t =>
-          (t.ticker === np.ticker || t.isin === np.key) && t.suggested_asset_type
+          (t.ticker === np.ticker || (t.isin || t.ticker) === np.key) && t.suggested_asset_type
         )
         const enriched = txn ? { ...np, suggested_type: txn.suggested_asset_type } : np
         if (
@@ -1096,6 +1203,7 @@ export default function ImportWizard({ onClose, onSuccess }) {
                       ))}
                     </div>
                   </div>
+                  <SymbolCheckStatus check={symbolCheck} onPick={pickSymbol} />
                   {bucketOptions.length > 1 && (
                     <div className="border-t border-primary/20 pt-3">
                       <label htmlFor="import-bucket" className="block text-xs font-medium text-primary mb-1.5">

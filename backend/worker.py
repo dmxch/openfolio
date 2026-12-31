@@ -761,6 +761,13 @@ async def price_staleness_check_job():
     except Exception:
         logger.exception("price-staleness check failed")
         _note_job_failure("price_staleness_check")
+    try:
+        from services.symbol_resolver_service import warm_listing_currencies
+        async with async_session() as db:
+            logger.info("listing currencies known for %d symbols", await warm_listing_currencies(db))
+    except Exception:
+        logger.exception("listing currency refresh failed")
+        _note_job_failure("price_staleness_check")
 
 
 # Tagesscan: Abstand der Versuche, die globale Scan-Sperre zu nehmen.

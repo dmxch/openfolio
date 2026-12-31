@@ -34,4 +34,8 @@ Unbekannte Transaktionsarten stehen als Warnung in der Vorschau. Direktanleihen,
 
 Zeilen mit gleicher «Auftrag #» und gleichem Symbol fasst OpenFolio zu einer Transaktion zusammen. Den Wechselkurs nimmt es zuerst aus den Forex-Paaren der Datei, dann aus den Datei-Spalten, dann als historischen Kurs. Fehlt auch der, gilt der aktuelle Marktkurs. Die Farbe des Punkts neben dem FX-Kurs in der Vorschau zeigt die Quelle.
 
-Aus dem Länderkürzel der ISIN bildet OpenFolio das Ticker-Suffix: CH ergibt .SW, IE, LU und GB ergeben .L, CA ergibt .TO. Bei anderen Ländern bleibt das Suffix leer. Prüfe diese Ticker, siehe [Kurs fehlt oder ist alt](#kurs-fehlt-oder-alt). Fehlermeldungen findest du unter [Häufige Importfehler](#import-fehler).
+## Ticker und Handelsplatz
+
+Die Datei nennt keine Börse. Bei einem Kauf in CHF nimmt OpenFolio die Schweizer Börse (.SW). Bei anderen Währungen richtet sich das Suffix nach dem Länderkürzel der ISIN: CH ergibt .SW, IE, LU und GB ergeben .L, CA ergibt .TO. Bei anderen Ländern bleibt es leer.
+
+In der Vorschau prüft OpenFolio danach, ob es für jede neue Position einen aktuellen Kurs in der richtigen Währung gibt. Wenn nicht, sucht es über die ISIN einen passenden Handelsplatz und zeigt die Änderung unter «Handelsplatz angepasst». Bleibt ein Titel offen, wählst du selbst oder pflegst den Kurs nach dem Import, siehe [Kurs fehlt oder ist alt](#kurs-fehlt-oder-alt). Fehlermeldungen findest du unter [Häufige Importfehler](#import-fehler).

@@ -14,7 +14,7 @@ export default function Datenschutz() {
           <Li><strong className="text-text-primary">Datenhaltung</strong>: Deine Daten liegen in der Datenbank der Instanz, auf der du dich angemeldet hast.</Li>
           <Li><strong className="text-text-primary">Zugriff</strong>: Wer Zugriff auf Datenbank und Verschlüsselungsschlüssel hat, bestimmt der Betreiber der Instanz.</Li>
           <Li><strong className="text-text-primary">Keine Telemetrie</strong>: Die Software sendet keine Nutzungsdaten, Statistiken oder Diagnose-Informationen an die Entwickler oder an Dritte.</Li>
-          <Li><strong className="text-text-primary">Externer Datenverkehr</strong>: Die einzigen ausgehenden Verbindungen sind Kursabfragen an Yahoo Finance, CoinGecko, FRED und FMP. Diese enthalten ausschliesslich <G term="Ticker">Ticker</G>-Symbole — keine persönlichen Daten.</Li>
+          <Li><strong className="text-text-primary">Externer Datenverkehr</strong>: Die einzigen ausgehenden Verbindungen sind die unten aufgeführten Abfragen, vor allem für Kurse und Handelsplätze. Sie enthalten Angaben zum Titel wie <G term="Ticker">Ticker</G>, ISIN oder Name, aber keine persönlichen Daten.</Li>
         </ul>
         <p className="text-xs text-text-secondary mt-3">Backups, Updates und Sicherheit der Instanz liegen beim Betreiber.</p>
       </Section>
@@ -52,7 +52,8 @@ export default function Datenschutz() {
         <Table
           headers={['Dienst', 'Gesendet', 'Empfangen']}
           rows={[
-            ['Yahoo Finance (via yfinance)', 'Ticker-Symbole', 'Kursdaten, Fundamentaldaten'],
+            ['Yahoo Finance (via yfinance)', 'Ticker-Symbole, bei der Suche nach einem Handelsplatz auch ISIN und Name des Titels', 'Kursdaten, Fundamentaldaten'],
+            ['OpenFIGI', 'ISIN', 'Handelsplätze und Symbole eines Titels'],
             ['CoinGecko', '"bitcoin"', 'BTC-Kurs in CHF'],
             ['FRED', 'Indikator-IDs', 'Makro-Daten'],
             ['FMP', 'Ticker-Symbole', 'US-Fundamentaldaten'],
@@ -62,7 +63,7 @@ export default function Datenschutz() {
             ['TradingView (Widget)', 'IP-Adresse, Ticker (Client-seitig)', 'Interaktive Charts'],
           ]}
         />
-        <p className="text-text-secondary text-xs mt-2">Keine dieser APIs erhält persönliche Daten, Kontostände oder Portfolio-Informationen. Die server-seitigen Abfragen enthalten ausschliesslich Ticker-Symbole oder Indikator-IDs.</p>
+        <p className="text-text-secondary text-xs mt-2">Keine dieser APIs erhält persönliche Daten, Kontostände oder Portfolio-Informationen. Die server-seitigen Abfragen enthalten nur Angaben zum Titel (Ticker, ISIN, Name) oder Indikator-IDs.</p>
         <p className="text-text-secondary text-xs mt-2"><strong className="text-text-secondary">Hinweis zu TradingView:</strong> Das TradingView-Chart-Widget wird direkt im Browser geladen. Dabei wird deine IP-Adresse an TradingView Inc. (USA) übermittelt. TradingView kann eigene Cookies setzen. Weitere Informationen in der <a href="https://www.tradingview.com/privacy-policy/" target="_blank" rel="noopener noreferrer" className="text-link hover:underline">Datenschutzerklärung von TradingView</a>. Die Einbindung erfolgt auf Grundlage unseres berechtigten Interesses an einer ansprechenden Darstellung von Kursdaten (Art. 6 Abs. 1 lit. f DSGVO).</p>
         <p className="text-text-secondary text-xs mt-2"><strong className="text-text-secondary">Hinweis zu Yahoo Finance:</strong> Die Kursdaten werden über die Open-Source-Bibliothek yfinance bezogen. Die Verfügbarkeit und Genauigkeit der Daten kann nicht garantiert werden.</p>
       </Section>
@@ -86,7 +87,7 @@ export default function Datenschutz() {
       <Section title="Rechtsgrundlagen">
         <ul className="space-y-1.5">
           <Li><strong className="text-text-primary">Login, Portfolio-Daten, Transaktionen</strong>: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO / Art. 31 DSG).</Li>
-          <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, CoinGecko, FRED, FMP, Gold.org, SNB, GitHub): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
+          <Li><strong className="text-text-primary">Kursdaten-Abruf</strong> (Yahoo Finance, OpenFIGI, CoinGecko, FRED, FMP, Gold.org, SNB, GitHub): Vertragserfüllung — nötig für die Kernfunktionalität (Art. 6 Abs. 1 lit. b DSGVO).</Li>
           <Li><strong className="text-text-primary">TradingView-Widget</strong>: Berechtigtes Interesse an ansprechender Chart-Darstellung (Art. 6 Abs. 1 lit. f DSGVO).</Li>
           <Li><strong className="text-text-primary">E-Mail-Benachrichtigungen</strong>: Einwilligung — der Nutzer aktiviert Alerts explizit (Art. 6 Abs. 1 lit. a DSGVO).</Li>
           <Li><strong className="text-text-primary">Sicherheitslogs</strong> (Rate Limiting, Audit Log): Berechtigtes Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).</Li>

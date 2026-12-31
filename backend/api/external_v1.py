@@ -38,7 +38,7 @@ from api.buckets import (
     SplitPosition,
     TemplateApply,
 )
-from api.imports import ConfirmRequest, ParseWithMappingRequest, ProfileCreate
+from api.imports import ConfirmRequest, ParseWithMappingRequest, ProfileCreate, ResolveSymbolsRequest
 from api.settings import AlertPrefUpdate, SettingsUpdate
 from api.validation import CurrencyCode, MarketTicker, escape_like
 from api.external_v1_schemas import (
@@ -2553,6 +2553,16 @@ async def list_triggered_alerts_external(
 # **als UUID-Objekt** durch (Postgres akzeptiert beides; SQLite nur UUID).
 
 
+@router.get("/portfolio/symbol-issues")
+@ext_limit(RL_READ)
+async def portfolio_symbol_issues_external(
+    request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(get_api_user),
+) -> dict:
+    """Positionen, deren Symbol keinen brauchbaren Kurs liefert — Paritaet zum UI."""
+    from services.symbol_resolver_service import list_symbol_issues
+    return {"issues": await list_symbol_issues(db, user.id)}
+
+
 @router.get("/portfolio/positions-without-stoploss")
 @ext_limit()
 async def positions_without_stoploss_external(
@@ -3911,7 +3921,8 @@ async def stock_search_external(
             # Eigener Pool: yf_search und yf_ticker_attr warten am Ticker-Lock
             # und belegten sonst Threads des Default-Executors (K059).
             yf_results = await yf_to_thread(_yf_search, query)
-            for item in yf_results:
+            from constants.exchange_suffix import is_thin_venue
+            for item in sorted(yf_results, key=lambda r: is_thin_venue(r["ticker"])):
                 if item["ticker"].upper() not in seen:
                     qt = item["type"].lower()
                     if qt == "etf":
@@ -3947,6 +3958,28 @@ async def stock_price_check_external(
     from services.cache_service import has_recent_price
     symbol = ticker.upper()
     return {"ticker": symbol, "has_recent_price": await has_recent_price(db, symbol)}
+
+
+@router.get("/stock/{ticker}/alternatives")
+@ext_limit()
+async def stock_alternatives_external(
+    request: Request,
+    ticker: MarketTicker,
+    isin: str | None = Query(None, max_length=20),
+    currency: Annotated[CurrencyCode | None, Query()] = None,
+    name: str | None = Query(None, max_length=200),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_api_user),
+) -> dict:
+    """Andere Symbole für denselben Titel, je mit aktuellem Kurs.
+
+    Mit ``currency`` nur Symbole in dieser Währung.
+    """
+    from services.symbol_resolver_service import SymbolQuery, find_alternatives, user_slot
+    symbol = ticker.upper()
+    async with user_slot(db, user.id):
+        found = await find_alternatives(db, SymbolQuery(symbol, isin, currency, name))
+    return {"ticker": symbol, "alternatives": found}
 
 
 @router.get("/stock/{ticker}/profile")
@@ -5599,6 +5632,21 @@ async def import_parse_with_mapping_external(
     db.add(_mk_re_log(request, user, "import_parse"))
     await db.commit()
     return _import_preview_response(preview)
+
+
+@router.post("/import/resolve-symbols")
+@ext_limit()
+async def import_resolve_symbols_external(
+    request: Request,
+    data: ResolveSymbolsRequest = Depends(_json_body(ResolveSymbolsRequest)),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_api_user),
+) -> list[dict]:
+    """Yahoo-Symbole neuer Positionen vor dem Import prüfen — Paritaet zum UI.
+    Scope ``write`` wie alle Schritte des Imports."""
+    require_scope(request, "write")
+    from api.imports import resolve_import_symbols
+    return await resolve_import_symbols(db, user.id, data)
 
 
 @router.post("/import/confirm", status_code=201)

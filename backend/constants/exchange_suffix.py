@@ -161,6 +161,45 @@ BLOOMBERG_COMPOSITE_SUFFIX: dict[str, str] = {
 }
 
 
+# Handelsplätze, für die Yahoo oft nur vereinzelte oder gar keine Tageskurse führt:
+# Cboe UK und Europa, Aquis und die deutschen Regionalbörsen.
+_THIN_VENUE_SUFFIXES = frozenset({
+    ".XC", ".XD", ".AQ", ".SG", ".F", ".BE", ".DU", ".HM", ".HA", ".MU",
+})
+
+# Übliche Börsen je Handelswährung, die häufigste zuerst.
+CURRENCY_SUFFIXES: dict[str, tuple[str, ...]] = {
+    "CHF": (".SW",),
+    "EUR": (".DE", ".PA", ".AS", ".MI", ".SW", ".L"),
+    "USD": ("", ".L", ".SW"),
+    "GBP": (".L",),
+    "CAD": (".TO",),
+    "SEK": (".ST",),
+    "DKK": (".CO",),
+    "NOK": (".OL",),
+    "JPY": (".T",),
+    "HKD": (".HK",),
+    "AUD": (".AX",),
+}
+
+_KNOWN_SUFFIXES = (
+    {suffix for _, suffix in EXCHANGE_SUFFIX} | set(BLOOMBERG_COMPOSITE_SUFFIX.values()) | _THIN_VENUE_SUFFIXES
+) - {""}
+
+
+def split_suffix(symbol: str) -> tuple[str, str]:
+    """("NESN", ".SW") aus "NESN.SW". Eine Aktienklasse ("BRK.B") ist keine Börse."""
+    base, dot, suffix = symbol.strip().rpartition(".")
+    if base and dot and f".{suffix.upper()}" in _KNOWN_SUFFIXES:
+        return base, f".{suffix.upper()}"
+    return symbol.strip(), ""
+
+
+def is_thin_venue(symbol: str) -> bool:
+    """True für einen Handelsplatz, an dem Yahoo oft keine aktuellen Kurse hat."""
+    return split_suffix(symbol)[1] in _THIN_VENUE_SUFFIXES
+
+
 def bloomberg_composite_to_yf(bbg: str | None) -> str | None:
     """Bloomberg-Ticker "SYMBOL CC" (z.B. "2330 TT", "ASML NA") -> yfinance-Ticker,
     None bei unbekanntem/fehlendem Composite-Code.

@@ -165,6 +165,7 @@ class TestLimitValues:
         expected = {f"api.external_v1.{f}" for f in _TICKER_READ_ROUTES}
         expected.add("api.external_v1.market_sector_scores_external")  # teuer: RL_HEAVY
         expected.add("api.external_v1.stock_price_check_external")  # Yahoo je neuem Symbol: Standard
+        expected.add("api.external_v1.stock_alternatives_external")  # mehrere Yahoo-Abrufe: Standard
         found = {
             f"{r.endpoint.__module__}.{r.endpoint.__name__}"
             for r in _external_routes()
@@ -354,6 +355,7 @@ class TestDatesAndTickersAtTheRoute:
         ("/analysis/reversal/{t}", "services.chart_service.get_three_point_reversal"),
         ("/stock/{t}/profile", "services.stock_service.get_company_profile"),
         ("/stock/{t}/price-check", "services.cache_service.has_recent_price"),
+        ("/stock/{t}/alternatives", "services.symbol_resolver_service.find_alternatives"),
     ])
     @pytest.mark.parametrize("ticker", ["AAPL,MSFT,GOOG", "AAPL%20MSFT", "A" * 31])
     async def test_multi_symbol_path_never_reaches_yahoo(self, client, monkeypatch, path, target, ticker):

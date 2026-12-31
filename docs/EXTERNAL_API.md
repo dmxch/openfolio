@@ -162,9 +162,9 @@ Die teuren Aktionen haben dieselben Werte wie im UI. `GET /health` läuft ohne
 Token und zählt je Client-Adresse (`240/minute`). Externe Konsumenten sollten
 Antworten cachen.
 
-Vier Lese-Routen mit Pfadparameter bleiben beim Standard `30/minute`:
+Fünf Lese-Routen mit Pfadparameter bleiben beim Standard `30/minute`:
 `GET /market/fx/{from}`, `GET /market/industries/{slug}/members`,
-`GET /stock/{ticker}/price-check` und `GET /screening/scan/{scan_id}/progress`. Wer über Ticker oder IDs iteriert,
+`GET /stock/{ticker}/price-check`, `GET /stock/{ticker}/alternatives` und `GET /screening/scan/{scan_id}/progress`. Wer über Ticker oder IDs iteriert,
 plant mit dem Budget der Route, nicht mit einem Budget je Wert.
 
 Die Zähler liegen in Redis. Antwortet Redis nicht, zählt jeder Server-Prozess
@@ -181,7 +181,7 @@ Das gilt auch für einen Body, der kein JSON-Objekt ist.
 
 | Eingabe | Regel |
 |---|---|
-| Ticker, der an Yahoo geht | Ein einzelnes Symbol aus Buchstaben, Ziffern und `. ^ = & _ -`, höchstens 30 Zeichen. Gilt für `{ticker}` in `/analysis/*`, `/stock/{ticker}/profile` und `/stock/{ticker}/price-check`, für `PUT /etf-sectors/{ticker}` (dort höchstens 20 Zeichen), für `ticker` in `POST /watchlist`, für `yfinance_ticker` und für `ticker` von Positionen der Typen `stock`, `etf`, `bond` und `crypto`. Positionen anderer Typen tragen Freitext. |
+| Ticker, der an Yahoo geht | Ein einzelnes Symbol aus Buchstaben, Ziffern und `. ^ = & _ -`, höchstens 30 Zeichen. Gilt für `{ticker}` in `/analysis/*`, `/stock/{ticker}/profile`, `/stock/{ticker}/price-check` und `/stock/{ticker}/alternatives`, für `PUT /etf-sectors/{ticker}` (dort höchstens 20 Zeichen), für `ticker` in `POST /watchlist`, für `yfinance_ticker` und für `ticker` von Positionen der Typen `stock`, `etf`, `bond` und `crypto`. Positionen anderer Typen tragen Freitext. |
 | Ticker einer Pending Order | `POST /pending-orders` nimmt ein Symbol nach dem Muster oben an. Die Route nimmt auch den Ticker einer bestehenden Position des Users an, zum Beispiel `BRK B` aus einem IBKR-Import. Der Server entfernt Leerraum am Rand und vergleicht in Grossbuchstaben. Höchstens 30 Zeichen. Ein Wert, der weder Symbol noch Ticker einer eigenen Position ist, ergibt `422` mit einem Text in `detail` statt der Feldangabe. |
 | Ticker einer neuen Position | `POST /transactions` mit `ticker` legt eine Position der Typen `stock`, `etf`, `bond` und `crypto` nur an, wenn `ticker` das Muster oben erfüllt (`BRK B` ergibt `422`). `POST /import/confirm` ist die Ausnahme: dort bleibt der Ticker der Broker-Datei erhalten, siehe „Import: Grenzen und Ablehnungen“. |
 | `coingecko_id` | Nur bei `type: "crypto"`. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 57 Zeichen (Beispiel `bitcoin`). Ein leerer String wird als `null` gespeichert, ebenso bei `yfinance_ticker`. Der Import verwirft die ID bei jedem anderen Typ. |
@@ -232,6 +232,7 @@ Diese Antworten betreffen gültige Eingaben, die der Server trotzdem ablehnt.
 | GET | `/dividends/count` | Counter für pending Dividenden (Sidebar-Badge) |
 | GET | `/private-equity` | Aktive PE-Beteiligungen + Summary |
 | GET | `/private-equity/{holding_id}` | Detail einer Beteiligung inkl. Valuations + Dividends |
+| GET | `/portfolio/symbol-issues` | Aktive Positionen, deren Yahoo-Symbol keinen brauchbaren Kurs liefert: `{"issues": [...]}` mit `position_id`, `ticker`, `name`, `symbol`, `isin`, `currency`, `reason` und `listing_currency`. `no_price`: kein aktueller Kurs. `currency_mismatch`: Der Kurs ist in `listing_currency` statt in der Währung der Position, ihr Wert ist falsch. Beheben mit `PUT /positions/by-id/{position_id}` und `yfinance_ticker` |
 | GET | `/portfolio/positions-without-stoploss` | Aktive Positionen (shares > 0) ohne gesetzten Stop-Loss |
 | GET | `/portfolio/stop-loss-status` | Stop-Loss-Status aller Tradables (price/method/distance/confirmed) |
 | PATCH | `/positions/by-id/{position_id}/stop-loss` | **Scope `write`** — Stop-Loss setzen. `confirmed_at_broker` Default = `false`. |
@@ -287,8 +288,9 @@ Der Wertfehler am Rand skaliert also **nicht** mit der Datumslücke. Ein Tag Ver
 | GET | `/market/precious-metals` | Gold/Silber-Spot + Gold-Silver-Ratio |
 | GET | `/market/real-estate` | Immobilien-Markt-Benchmark (Schweizer Indizes) |
 | GET | `/market/crypto-metrics` | Krypto-Metriken (BTC-Dominance, F&G, Halving, DXY, BTC-ATH-Distanz), 15 min gecacht. Fällt eine Quelle aus, fehlen ihre Felder in der Antwort, und das unvollständige Ergebnis gilt nur 60 s |
-| GET | `/stock/search?q=...` | Ticker-Suche: zuerst eigene Positionen, dann yfinance |
+| GET | `/stock/search?q=...` | Ticker-Suche: zuerst eigene Positionen, dann yfinance. Handelsplätze mit wenig Kursen (zum Beispiel `.XC` oder `.SG`) stehen am Schluss |
 | GET | `/stock/{ticker}/price-check` | Prüft, ob es für das Symbol einen Tageskurs aus den letzten 5 Tagen gibt: `{"ticker": "NESN.SW", "has_recent_price": true}`. `false`: OpenFolio kann den Titel unter diesem Symbol zurzeit nicht bewerten. `null`: Die Prüfung ist fehlgeschlagen |
+| GET | `/stock/{ticker}/alternatives?isin=&currency=&name=` | Andere Symbole für denselben Titel, je mit aktuellem Kurs: `{"ticker": "...", "alternatives": [{"symbol", "name", "currency", "same_security"}]}`, höchstens 5. `same_security: true`: über die ISIN gefunden. `false`: über Kürzel oder Name gefunden, vor der Übernahme prüfen. Mit `currency` nur Symbole in dieser Währung. Der Aufruf kann einige Sekunden dauern |
 | GET | `/stock/{ticker}/profile` | Company-Profil (Sector/Industry/MCap/Margins) |
 | GET | `/etf-sectors/{ticker}` | User-spezifische Sektor-Gewichtungen für Multi-Sektor-ETFs |
 | GET | `/watchlist` | Watchlist mit Preisen, Tags, Alert-Counts. **`notes` + `notes_last_api_*` Marker werden immer ausgeliefert** (Provenienz für Sync) |
@@ -408,6 +410,7 @@ Alle folgenden Endpoints erfordern Scope `write` und hinterlassen einen `ApiWrit
 | POST | `/import/parse` | CSV hochladen + parsen (multipart, Vorschau). Höchstens 20 000 Datenzeilen |
 | POST | `/import/analyze` | CSV-Struktur analysieren (multipart). Höchstens 20 000 Datenzeilen |
 | POST | `/import/parse-with-mapping` | Hochgeladene CSV mit explizitem Mapping parsen |
+| POST | `/import/resolve-symbols` | Yahoo-Symbole neuer Positionen vor dem Import prüfen. Body: `{"positions": [{"key", "ticker", "isin", "currency", "name"}]}`, 1 bis 10 Einträge. Ändert keine Daten. Antworten im Abschnitt „Import“ unten |
 | POST | `/import/confirm` | Geparste Transaktionen bestaetigen + bulk-inserten (Recalc + Snapshot-Regen). Grenzen und Ablehnungen im Abschnitt „Import“ unten |
 | GET | `/import/profiles` | Import-Profile auflisten |
 | POST | `/import/profiles` | Import-Profil anlegen. `date_format` höchstens 30 Zeichen |
@@ -484,6 +487,19 @@ Die vier Import-Routen spiegeln den Import-Dialog des UI. Seit dem Vollreview
   - Bei `false` rechnet der Server diesen Betrag mit `fx_rate_to_chf` um,
     wenn `gross_amount` fehlt.
   - Auf Käufe und Verkäufe mit Stückzahl und Kurs wirkt das Feld nicht.
+- **`POST /import/resolve-symbols`:** Die Antwort enthält je Eintrag `key`,
+  `status`, `symbol`, `currency` und `alternatives`. Der Server ändert nichts;
+  der Client übernimmt `symbol` als `yfinance_ticker` in `new_positions`.
+  - `ok`: Das Symbol hat einen aktuellen Kurs in der Währung der Position.
+  - `replaced`: Über die ISIN fand der Server ein passendes Symbol.
+  - `no_price` oder `currency_mismatch`: Das Symbol passt nicht. `alternatives`
+    nennt Vorschläge oder ist leer.
+  - `unknown`: Die Prüfung war nicht möglich, das Symbol bleibt.
+- **`POST /import/resolve-symbols` und `GET /stock/{ticker}/alternatives`, `429`:**
+  Je User läuft nur eine Suche. Eine zweite wartet bis zu 20 Sekunden und
+  ergibt danach `429`.
+- **`GET /stock/{ticker}/alternatives`, `503`:** Yahoo antwortet zu langsam. Das
+  Ergebnis ist offen; versuche es später noch einmal.
 - **`POST /import/confirm`, `422`:** Das Datum einer Transaktion oder
   FX-Buchung ist leer, unlesbar oder liegt ausserhalb `1970-01-01` bis morgen.
   Der Server lehnt dann die ganze Anfrage ab; vorher fiel die Zeile still weg.
@@ -2778,6 +2794,16 @@ antworten mit `404`:
 
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
+
+### Unveröffentlicht — Symbole ohne passenden Kurs
+
+- Neu: `GET /portfolio/symbol-issues`, `GET /stock/{ticker}/alternatives` und
+  `POST /import/resolve-symbols`.
+- `PUT /positions/by-id/{position_id}`: Ein neues Symbol bei `stock`, `etf` oder
+  `bond` löst den Kursabruf und eine Neuberechnung der Snapshots aus. Historische
+  Werte können sich dadurch ändern.
+- Swissquote-Import: Ein Kauf in CHF ergibt immer die Endung `.SW`. Bisher
+  bestimmte das Land der ISIN die Endung, zum Beispiel `.L` für irische ETFs.
 
 ### v0.72.1 — Shiller PE mit Stand und Rückfall
 

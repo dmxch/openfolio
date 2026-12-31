@@ -145,6 +145,15 @@ class TestMapTicker:
         """Canadian ISIN traded in USD → NYSE, no suffix."""
         assert _map_ticker("RY", "CA7677441056", "USD") == "RY"
 
+    @pytest.mark.parametrize("isin", ["IE00B3RBWM25", "LU0000000001", "FR0000000001", "US0378331005"])
+    def test_chf_means_six_whatever_the_isin_country(self, isin):
+        """VWRL.L notiert in GBP: Der Kurs zählte bei einer CHF-Position als CHF."""
+        assert _map_ticker("ABC", isin, "CHF") == "ABC.SW"
+        assert _map_ticker("ABC.SW", isin, "CHF") == "ABC.SW"
+
+    def test_other_currency_keeps_the_isin_rule(self):
+        assert _map_ticker("ABC", "IE00B3RBWM25", "USD") == "ABC.L"
+
     def test_already_has_suffix(self):
         assert _map_ticker("NOVN.SW", "CH0012005267") == "NOVN.SW"
 

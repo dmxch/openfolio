@@ -24,6 +24,7 @@ from config import settings
 from models.position import AssetType, Position, has_manual_price
 from models.price_cache import PriceCache
 from models.watchlist import WatchlistItem
+from services import cache
 from services.email_service import has_smtp_configured, send_email
 
 logger = logging.getLogger(__name__)
@@ -148,6 +149,29 @@ async def check_price_staleness(db: AsyncSession, today: date | None = None) -> 
     }
 
 
+# Titel ohne jeden Kurs meldet die Mail nur einmal: Das Symbol ändert der Nutzer in der
+# App, der Betreiber kann nichts tun. Im Cache statt in der DB, weil ein Verlust höchstens
+# eine zusätzliche Mail kostet.
+_REPORTED_MISSING_KEY = "price_staleness:reported_missing"
+_REPORTED_MISSING_TTL_S = 60 * 86400
+
+
+def _drop_reported_missing(report: dict) -> dict:
+    """Bericht ohne die Titel ohne Kurs, die eine frühere Mail schon genannt hat."""
+    reported = set(cache.get(_REPORTED_MISSING_KEY) or [])
+    stale = [s for s in report["stale"] if s["latest"] is not None or s["ticker"] not in reported]
+    return {**report, "stale": stale, "known_missing": len(report["stale"]) - len(stale)}
+
+
+def _remember_missing(report: dict, *, mail_sent: bool) -> None:
+    """Merkt sich die gemeldeten Titel. Einer mit neuem Kurs fällt heraus und zählt
+    später wieder als neu; ein ungemeldeter bleibt es, bis eine Mail durchgeht."""
+    missing = {s["ticker"] for s in report["stale"] if s["latest"] is None}
+    if not mail_sent:
+        missing &= set(cache.get(_REPORTED_MISSING_KEY) or [])
+    cache.set(_REPORTED_MISSING_KEY, sorted(missing), ttl=_REPORTED_MISSING_TTL_S)
+
+
 def _split_stale(report: dict) -> tuple[list[dict], list[dict]]:
     """(veraltet, ohne gespeicherten Kurs): zwei Ursachen, zwei Abschnitte in der Mail."""
     outdated = [s for s in report["stale"] if s["latest"] is not None]
@@ -186,6 +210,7 @@ def _ticker_table(entries: list[dict]) -> str:
 
 def _build_alert_html(report: dict) -> str:
     outdated, missing = _split_stale(report)
+    known = f' Schon gemeldet und weiter ohne Kurs: {report["known_missing"]}.' if report.get("known_missing") else ""
     outage = ""
     if report.get("feed_outage"):
         outage = (
@@ -212,6 +237,8 @@ def _build_alert_html(report: dict) -> str:
         liefert für das gewählte Symbol keine aktuellen Tageskurse, etwa bei einem
         Handelsplatz mit wenig Handel. Meist hilft das Symbol eines anderen
         Handelsplatzes. Bis dahin zeigt eine Position ihren Einstandswert statt des Marktwerts.
+        Wer den Titel hält, sieht in der App einen Hinweis mit Vorschlägen. Diese Mail nennt
+        ihn nur einmal.
       </p>{_ticker_table(missing)}"""
     return f"""
     <div style="background:#1a1a2e;color:#e0e0e0;padding:32px;font-family:sans-serif;max-width:760px;margin:0 auto;border-radius:12px;">
@@ -219,7 +246,7 @@ def _build_alert_html(report: dict) -> str:
       {outage}
       {sections}
       <p style="color:#9ca3af;font-size:13px;line-height:1.5;">
-        Überwachte Ticker total: {report["total_monitored"]}.
+        Überwachte Ticker total: {report["total_monitored"]}.{known}
         Quelle: <code>backend/services/price_staleness_service.py</code>.
       </p>
       <hr style="border:none;border-top:1px solid #333;margin:24px 0;">
@@ -257,6 +284,7 @@ async def run_staleness_check_with_alert(db: AsyncSession) -> dict:
             report["total_monitored"],
             report["reference_date"],
         )
+        _remember_missing(report, mail_sent=False)
         return report
 
     if report["stale_count"]:
@@ -272,10 +300,16 @@ async def run_staleness_check_with_alert(db: AsyncSession) -> dict:
         logger.warning("price-staleness check: SMTP/recipient not configured — alert not sent")
         return report
 
+    mail_report = _drop_reported_missing(report)
+    if not mail_report["stale"] and not report.get("feed_outage"):
+        _remember_missing(report, mail_sent=False)
+        logger.info("price-staleness check: all tickers without a price already reported — no mail")
+        return report
+
     if report.get("feed_outage"):
         subject = f"OpenFolio: Kurs-Feed steht seit {report['feed_lag_days']} Tagen"
     else:
-        outdated, missing = _split_stale(report)
+        outdated, missing = _split_stale(mail_report)
         parts = []
         if outdated:
             parts.append(f"{len(outdated)} Ticker mit veraltetem Kurs")
@@ -285,7 +319,8 @@ async def run_staleness_check_with_alert(db: AsyncSession) -> dict:
     sent = await send_email(
         to=recipient,
         subject=subject,
-        body_html=_build_alert_html(report),
+        body_html=_build_alert_html(mail_report),
     )
+    _remember_missing(report, mail_sent=bool(sent))
     report["email_sent"] = bool(sent)
     return report

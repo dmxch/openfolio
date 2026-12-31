@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import limiter
 from auth import get_current_user
+from constants.limits import RL_READ
 from db import get_db
 from models.position import AssetType, Position
 from models.price_alert import PriceAlert
@@ -117,6 +118,14 @@ async def portfolio_summary(request: Request, db: AsyncSession = Depends(get_db)
     # 24h-Change) passiert unten pro Request (Review 2026-07-02, M4+M16).
     summary = await get_portfolio_summary_cached(db, user.id)
     return await _enrich_summary(db, user, summary)
+
+
+@router.get("/symbol-issues")
+@limiter.limit(RL_READ)
+async def symbol_issues(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+    """Positionen, deren Symbol keinen Kurs oder einen in fremder Währung liefert."""
+    from services.symbol_resolver_service import list_symbol_issues
+    return {"issues": await list_symbol_issues(db, user.id)}
 
 
 @router.get("/correlation-matrix")

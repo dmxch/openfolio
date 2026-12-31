@@ -13,13 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth import get_current_user
 from dateutils import utcnow
 from db import get_db
-from models.position import Position, AssetType, PricingMode, PriceSource, Style
+from models.position import Position, AssetType, PricingMode, PriceSource, Style, has_manual_price
 from models.user import User
 from models.transaction import Transaction
 from api.schemas import PositionResponse
 from services.snapshot_trigger import trigger_snapshot_regen
 from services.dividend_service import fetch_dividends
 from services.price_service import get_stock_price
+from services.symbol_resolver_service import RESOLVABLE_TYPES, note_symbol_changed
 from services.recalculate_service import recalculate_position, recalculate_all_positions, debug_position
 from services.sector_mapping import INDUSTRY_TO_SECTOR
 from api.auth import limiter
@@ -508,6 +509,28 @@ async def create_position(request: Request, data: PositionCreate, db: AsyncSessi
     return await create_position_core(db, user, data)
 
 
+_SYMBOL_CHANGE_WAIT_S = 10.0
+
+
+async def _snapshot_regen_start(db: AsyncSession, pos: Position) -> date | None:
+    """Erster Tag, an dem die Position in den Snapshots steht.
+
+    Massgebend ist das älteste Buchungsdatum, nicht created_at: Eine heute importierte
+    Position mit Käufen von 2023 steht in der ganzen Historie. Ein Bestand ohne
+    Transaktion ebenso, deshalb date.min.
+    """
+    first_txn = await db.scalar(
+        select(func.min(Transaction.date)).where(
+            Transaction.position_id == pos.id, Transaction.user_id == pos.user_id
+        )
+    )
+    created = pos.created_at.date() if pos.created_at else None
+    has_holding = float(pos.cost_basis_chf or 0) > 0 or float(pos.shares or 0) > 0
+    if first_txn is None and has_holding:
+        return date.min
+    return min((d for d in (first_txn, created) if d is not None), default=None)
+
+
 async def update_position_core(
     db: AsyncSession,
     user: User,
@@ -593,8 +616,13 @@ async def update_position_core(
             check_coingecko_id=_type_changed or "coingecko_id" in _changed,
         )
     _couple_price_source(pos, updates)
+    old_symbol = pos.yfinance_ticker or pos.ticker
     for key, val in updates.items():
         setattr(pos, key, val)
+    symbol_changed = (
+        (pos.yfinance_ticker or pos.ticker) != old_symbol
+        and pos.type in RESOLVABLE_TYPES and not pos.gold_org and not has_manual_price(pos)
+    )
     # Stop-Loss-Aenderungen muessen die Review-Uhr zuruecksetzen — sonst
     # bleibt der stop_loss_age-Alert trotz aktualisiertem Stop stehen.
     # Der dedizierte PATCH-Pfad (stoploss_service) macht das immer.
@@ -606,6 +634,17 @@ async def update_position_core(
         db.add(audit_log)
     await db.commit()
     await db.refresh(pos)
+    if symbol_changed:
+        # Kurs und Historie des neuen Symbols sofort holen. Die Snapshots tragen noch die
+        # Werte des alten: Einstandswert statt Kurs oder einen Kurs in fremder Währung.
+        # Auf den Kurs kurz warten, damit die nächste Ansicht ihn schon zeigt.
+        from services.cache_service import seed_position_price_now
+        note_symbol_changed(pos.id)
+        regen_from = await _snapshot_regen_start(db, pos)
+        await db.commit()  # gibt die Connection für die Wartezeit frei
+        await seed_position_price_now(pos.id, _SYMBOL_CHANGE_WAIT_S)
+        await db.refresh(pos)
+        trigger_snapshot_regen(pos.user_id, regen_from)
     invalidate_portfolio_cache(str(user.id))
     return _pos_to_dict(pos)
 
@@ -628,20 +667,7 @@ async def delete_position_core(
     if not pos or pos.user_id != user.id:
         raise HTTPException(status_code=404, detail="Position nicht gefunden")
     user_id = pos.user_id
-    # Der Regen richtet sich nach dem ältesten Buchungsdatum, nicht nach
-    # created_at: eine heute importierte Position mit Käufen von 2023 steht in
-    # der ganzen Snapshot-Historie. Ein Bestand ohne Transaktion ebenso.
-    first_txn = await db.scalar(
-        select(func.min(Transaction.date)).where(
-            Transaction.position_id == position_id, Transaction.user_id == user.id
-        )
-    )
-    created = pos.created_at.date() if pos.created_at else None
-    has_holding = float(pos.cost_basis_chf or 0) > 0 or float(pos.shares or 0) > 0
-    if first_txn is None and has_holding:
-        regen_from = date.min
-    else:
-        regen_from = min((d for d in (first_txn, created) if d is not None), default=None)
+    regen_from = await _snapshot_regen_start(db, pos)
     if audit_log is not None:
         audit_log.ticker = (pos.ticker or "")[:30]
         audit_log.target_id = pos.id

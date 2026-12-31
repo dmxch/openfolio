@@ -22,9 +22,12 @@ SYMBOL = "DEAD.XC"
 
 @pytest.fixture(autouse=True)
 def _clean_cache():
-    cache.delete(f"recent_price:{SYMBOL}")
+    keys = (f"recent_price:{SYMBOL}", price_staleness_service._REPORTED_MISSING_KEY)
+    for key in keys:
+        cache.delete(key)
     yield
-    cache.delete(f"recent_price:{SYMBOL}")
+    for key in keys:
+        cache.delete(key)
 
 
 def _chart(*closes, error: str | None = None) -> dict:
@@ -264,3 +267,50 @@ class TestAlertMail:
         for heading in ("Kurs veraltet (1)", "Kein Kurs gespeichert (1)"):
             assert (heading in mail["body_html"]) == (heading in headings)
         assert ("umbenannt oder delisted" in mail["body_html"]) == (OUTDATED in stale)
+
+
+class TestMissingPriceIsMailedOnce:
+    @pytest.fixture
+    def run(self, monkeypatch):
+        send = AsyncMock(return_value=True)
+        monkeypatch.setattr(price_staleness_service, "has_smtp_configured", lambda: True)
+        monkeypatch.setattr(price_staleness_service.settings, "admin_email", "ops@example.com")
+        monkeypatch.setattr(price_staleness_service, "send_email", send)
+
+        async def _run(*stale, outage=False):
+            """Ein Tageslauf. Liefert den Text der Mail oder None."""
+            send.reset_mock()
+            report = {"stale": list(stale), "stale_count": len(stale), "total_monitored": 55,
+                      "reference_date": "2026-12-28", "feed_lag_days": 9 if outage else 0, "feed_outage": outage}
+            monkeypatch.setattr(price_staleness_service, "check_price_staleness", AsyncMock(return_value=report))
+            await price_staleness_service.run_staleness_check_with_alert(None)
+            return send.await_args.kwargs["body_html"] if send.await_args else None
+        _run.send = send
+        return _run
+
+    async def test_second_day_is_silent_and_a_new_ticker_is_not(self, run):
+        other = {**MISSING, "ticker": "NEW.XC", "display": ["NEW.XC"]}
+        assert SYMBOL in await run(MISSING)
+        assert await run(MISSING) is None
+        body = await run(MISSING, other)
+        assert "NEW.XC" in body and SYMBOL not in body
+        assert "Schon gemeldet und weiter ohne Kurs: 1." in body
+
+    async def test_outdated_price_is_mailed_every_day(self, run):
+        for _ in range(2):
+            assert "OLD.SW" in await run(OUTDATED, MISSING)
+
+    async def test_ticker_that_recovered_counts_as_new_again(self, run):
+        await run(MISSING)
+        assert await run() is None
+        assert SYMBOL in await run(MISSING)
+
+    async def test_failed_mail_is_repeated(self, run):
+        run.send.return_value = False
+        await run(MISSING)
+        run.send.return_value = True
+        assert SYMBOL in await run(MISSING)
+
+    async def test_feed_outage_is_always_mailed(self, run):
+        await run(MISSING)
+        assert "Kurs-Feed steht" in await run(MISSING, outage=True)

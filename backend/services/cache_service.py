@@ -842,6 +842,7 @@ async def _seed_safe(position_id: uuid.UUID) -> None:
             pos = await db.get(Position, position_id)
             if pos is None or not pos.is_active:
                 return
+            user_id = pos.user_id  # nach einem Rollback im Abruf nicht mehr lesbar
             await seed_position_price(db, pos)
             # Historie gleich mit — sonst startet der DB-Fallback fuer
             # MA-/MRS-Analysen bei 1 Zeile und braucht Monate zum Auffuellen
@@ -849,8 +850,19 @@ async def _seed_safe(position_id: uuid.UUID) -> None:
             # und price_cache erst ab Kaufdatum gefuellt war).
             if pos.type not in _NON_YAHOO_TYPES and not pos.gold_org and pos.type != AssetType.crypto:
                 await backfill_price_history(db, pos.yfinance_ticker or pos.ticker)
+            # Eine Summary aus der Zeit vor dem Kurs trüge sonst noch 60 s den Einstandswert.
+            from api.portfolio import invalidate_portfolio_cache
+            invalidate_portfolio_cache(str(user_id))
     except Exception:
         logger.warning(f"Background price seed failed for position {position_id}", exc_info=True)
+
+
+async def seed_position_price_now(position_id: uuid.UUID, timeout: float) -> None:
+    """Wie trigger_position_price_seed, wartet aber bis ``timeout`` Sekunden auf das Ergebnis.
+
+    Danach läuft der Abruf im Hintergrund weiter.
+    """
+    await asyncio.wait({asyncio.create_task(_seed_safe(position_id))}, timeout=timeout)
 
 
 # Sammel-Seed nach einem Import. Grenzen gegen Dauerfeuer auf den Kursanbieter

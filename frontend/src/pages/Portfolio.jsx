@@ -10,6 +10,7 @@ import PreciousMetalsWidget from '../components/PreciousMetalsWidget'
 import CryptoWidget from '../components/CryptoWidget'
 import PrivateEquityWidget from '../components/PrivateEquityWidget'
 import AlertsBanner, { notifyAlertsChanged } from '../components/AlertsBanner'
+import SymbolIssuesCard from '../components/SymbolIssuesCard'
 import OnboardingChecklist from '../components/OnboardingChecklist'
 import EditPositionModal from '../components/EditPositionModal'
 import AddPositionModal from '../components/AddPositionModal'
@@ -69,6 +70,9 @@ export default function Portfolio() {
   const [searchParams, setSearchParams] = useSearchParams()
   // Mobile-only: Anlageklassen-Filter fuer die Positions-Kartenliste.
   const [mobileFilter, setMobileFilter] = useState('all')
+  // Position, deren Kursquelle aus dem Kurs-Hinweis heraus bearbeitet wird.
+  const [priceEditPosition, setPriceEditPosition] = useState(null)
+  const toast = useToast()
 
   useEffect(() => {
     const action = searchParams.get('action')
@@ -98,6 +102,16 @@ export default function Portfolio() {
       stockPositions: all.filter((p) => p.type !== 'cash' && p.type !== 'pension' && p.type !== 'commodity' && p.type !== 'crypto' && p.type !== 'private_equity' && p.type !== 'bond' && !p.count_as_cash),
     }
   }, [summary])
+
+  const openPriceSettings = async (positionId) => {
+    try {
+      const res = await authFetch(`/api/portfolio/positions/${positionId}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setPriceEditPosition(await res.json())
+    } catch {
+      toast('Position konnte nicht geladen werden', 'error')
+    }
+  }
 
   if (loading) {
     return (
@@ -184,6 +198,11 @@ export default function Portfolio() {
         </div>
 
         <OnboardingChecklist />
+
+        <SymbolIssuesCard
+          onChanged={refetch}
+          onEditPrice={openPriceSettings}
+        />
 
         <AlertsBanner
           onEditPosition={async (ticker) => {
@@ -274,6 +293,11 @@ export default function Portfolio() {
 
         {/* Erste Schritte + Hinweise wie im Desktop-Zweig, zwischen Kacheln und Liste */}
         <OnboardingChecklist />
+
+        <SymbolIssuesCard
+          onChanged={refetch}
+          onEditPrice={openPriceSettings}
+        />
 
         <AlertsBanner
           onEditPosition={async (ticker) => {
@@ -380,6 +404,14 @@ export default function Portfolio() {
           <PensionTable positions={pensionPositions} totalMarketValue={summary?.total_market_value_chf} onRefresh={refetch} />
         </MobileSection>
       </div>
+      )}
+      {priceEditPosition && (
+        <EditPositionModal
+          position={priceEditPosition}
+          initialTab="kursdaten"
+          onClose={() => setPriceEditPosition(null)}
+          onSaved={refetch}
+        />
       )}
     </div>
   )

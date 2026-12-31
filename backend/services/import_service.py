@@ -949,6 +949,19 @@ def _collect_dup_query_inputs(
 
 # --- Enrichment ---
 
+def _may_be_same_security(pos: Position, txn: ParsedTransaction, trade: ParsedTransaction | None) -> bool:
+    """Ob ein Treffer über eine andere Börsenendung derselbe Titel sein kann.
+
+    Das gleiche Kürzel kann ein anderes Unternehmen sein: CFR ist an der NYSE eine Bank,
+    an der SIX Richemont. Zwei verschiedene ISIN schliessen es aus. Fehlt eine, muss die
+    Währung des Handels passen. Eine Ausschüttung allein sagt nichts, sie kommt oft in
+    der Fondswährung.
+    """
+    if pos.isin and txn.isin:
+        return pos.isin.upper() == txn.isin.upper()
+    return trade is None or pos.currency == trade.currency
+
+
 async def enrich_transactions(
     txns: list[ParsedTransaction], db: AsyncSession, user_id: uuid.UUID | None = None
 ) -> tuple[list[ParsedTransaction], list[dict]]:
@@ -973,12 +986,20 @@ async def enrich_transactions(
 
     new_positions_map: dict[str, dict] = {}  # key -> position info
 
+    # Ticker und Währung einer neuen Position stammen aus dem Handel, nicht aus der
+    # ersten Zeile: Ein Fonds aus einem CHF-Kauf schüttet oft in USD aus.
+    first_trades: dict[str, ParsedTransaction] = {}
+    for txn in txns:
+        if txn.type in TRADE_TYPES and txn.ticker:
+            first_trades.setdefault(txn.isin or txn.ticker, txn)
+
     for txn in txns:
         # Skip non-security types
         if txn.type in ("deposit", "withdrawal", "fee") and not txn.ticker and not txn.isin:
             continue
 
         matched_pos = None
+        trade = first_trades.get(txn.isin or txn.ticker)
 
         # Try matching by ISIN
         if txn.isin:
@@ -991,11 +1012,23 @@ async def enrich_transactions(
             # Try with exchange suffixes
             if not matched_pos:
                 for suffix in [".SW", ".L", ".TO"]:
-                    if not ticker_upper.endswith(suffix):
-                        matched_pos = ticker_map.get(ticker_upper + suffix)
-                        if matched_pos:
-                            txn.ticker = ticker_upper + suffix
-                            break
+                    if ticker_upper.endswith(suffix):
+                        continue
+                    candidate = ticker_map.get(ticker_upper + suffix)
+                    if candidate and _may_be_same_security(candidate, txn, trade):
+                        matched_pos = candidate
+                        txn.ticker = ticker_upper + suffix
+                        break
+
+            # Von Hand angelegte Position ohne ISIN: Die Börsenendung aus der Datei
+            # folgt der Währung und muss nicht die des Nutzers sein.
+            if not matched_pos and txn.import_source == "swissquote_csv" and txn.raw_symbol:
+                for suffix in ["", ".SW", ".L", ".TO"]:
+                    candidate = ticker_map.get(txn.raw_symbol.upper() + suffix)
+                    if candidate and not candidate.isin and _may_be_same_security(candidate, txn, trade or txn):
+                        matched_pos = candidate
+                        txn.ticker = candidate.ticker
+                        break
 
         if matched_pos:
             txn.position_id = str(matched_pos.id)
@@ -1055,28 +1088,29 @@ async def enrich_transactions(
 
             if key and key not in new_positions_map:
                 suggested_type = _guess_asset_type(txn)
-                yf_ticker = txn.ticker
-                shown_ticker = txn.ticker or txn.isin or ""
+                source = first_trades.get(key, txn)
+                yf_ticker = source.ticker
+                shown_ticker = source.ticker or txn.isin or ""
                 if suggested_type in MARKET_PRICED_TYPES and not is_market_ticker(shown_ticker):
                     # Der Ticker bleibt, wie die Datei ihn liefert. An Yahoo geht nur
                     # ein gültiges Symbol: das eindeutig ableitbare oder keines.
                     yf_ticker = yahoo_symbol_for(shown_ticker)
                     txn.warnings = [*txn.warnings, ticker_warning(shown_ticker)]
-                if txn.isin and not txn.ticker:
+                if txn.isin and not source.ticker:
                     # Try to resolve ISIN via yfinance (best effort)
                     yf_ticker = txn.isin
 
                 # Map known crypto tickers to CoinGecko IDs
                 CRYPTO_COINGECKO = {"BTC-USD": "bitcoin", "ETH-USD": "ethereum", "SOL-USD": "solana"}
-                cg_id = CRYPTO_COINGECKO.get(txn.ticker)
+                cg_id = CRYPTO_COINGECKO.get(source.ticker)
 
                 new_positions_map[key] = {
                     "key": key,
-                    "ticker": txn.ticker or txn.isin or "",
-                    "name": txn.name or txn.ticker or txn.isin or "",
+                    "ticker": shown_ticker,
+                    "name": txn.name or shown_ticker,
                     "isin": txn.isin,
                     "suggested_type": suggested_type,
-                    "currency": txn.currency,
+                    "currency": source.currency,
                     "yfinance_ticker": yf_ticker,
                     **({"coingecko_id": cg_id, "price_source": "coingecko"} if cg_id else {}),
                 }
