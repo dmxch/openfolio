@@ -590,7 +590,8 @@ async def test_compare_to_benchmark_clamps_to_bucket_inception(db):
     with patch(
         "services.benchmark_service.get_benchmark_window_return", return_value=1.0
     ) as m:
-        result = await compare_to_benchmark(db, user.id, bucket.id, period="ytd")
+        # 1y statt ytd: Anfang Januar laege das 10-Tage-Fenster im Vorjahr.
+        result = await compare_to_benchmark(db, user.id, bucket.id, period="1y")
     # Nur die realen +2% ab Erstellung, NICHT der synthetische 1000->5000-Sprung
     assert result["bucket_return_pct"] == pytest.approx(2.0, abs=0.01)
     assert result["clamped"] is True
@@ -619,7 +620,7 @@ async def test_compare_to_benchmark_effective_start_is_first_real_snapshot(db):
     await _add_snapshot(db, user, bucket.id, d=today - timedelta(days=10), value=1000, peak=1000, cf=0)
     await _add_snapshot(db, user, bucket.id, d=today, value=1050, peak=1050, cf=0)
     with patch("services.benchmark_service.get_benchmark_window_return", return_value=0.0):
-        result = await compare_to_benchmark(db, user.id, bucket.id, period="ytd")
+        result = await compare_to_benchmark(db, user.id, bucket.id, period="1y")
     assert result["effective_start"] == (today - timedelta(days=10)).isoformat()
     assert result["effective_start"] != (today - timedelta(days=12)).isoformat()
     assert result["clamped"] is True
