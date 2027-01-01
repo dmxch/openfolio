@@ -2796,6 +2796,12 @@ antworten mit `404`:
 Clients, die Briefe hochladen oder lesen, müssen diese Aufrufe entfernen.
 Die Einträge unten zu diesen Routen beschreiben den früheren Stand.
 
+### v0.73.3 — Tagesänderung ohne Vortageskurs
+
+- `GET /market/macro-indicators`, `/market/precious-metals` und `/market/crypto-metrics`:
+  Die Tagesänderung (`change_pct`, `dxy_change_pct`) ist `null`, wenn beim
+  Einzelabruf kein Vortageskurs vorliegt. Bisher stand dort `0`.
+
 ### v0.73 — Symbole ohne passenden Kurs
 
 - Neu: `GET /portfolio/symbol-issues`, `GET /stock/{ticker}/alternatives` und

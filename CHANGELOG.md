@@ -9,7 +9,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Behoben
 
-- **Gold- und Silberkurs:** Die Kurse der Futures (`GC=F`, `SI=F`) werden wieder laufend aktualisiert. Yahoo liefert für Futures den Zeitraum von fünf Tagen nicht mehr. OpenFolio fragt sie jetzt mit einem Startdatum ab.
+- **Gold- und Silberkurs:** Die Kurse der Futures (`GC=F`, `SI=F`) werden wieder laufend aktualisiert, ebenso andere Futures in Depot und Watchlist. Yahoo liefert für Futures den Zeitraum von fünf Tagen nicht mehr. OpenFolio fragt sie jetzt mit einem Startdatum ab.
+- **Ölpreis:** Die Tagesänderung von WTI und Brent in der Makro-Übersicht stimmt wieder. Zuletzt stand dort 0.00 %. Fehlt ein Vortageskurs, zeigt OpenFolio keine Änderung an.
 
 ## [0.73.2] — 2026-12-31
 

@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 import yf_patch
-from services import cache_service
+from services import cache_service, price_service
 
 START = (date.today() - timedelta(days=7)).isoformat()
 PRICES = {"GC=F": [3533.6, 3596.7], "SI=F": [40.27, 42.44], "SPY": [700.0, 707.0]}
@@ -86,3 +86,31 @@ def test_history_strict_uses_the_same_window(monkeypatch, ticker, expected):
     monkeypatch.setattr(yf_patch.yf, "Ticker", Ticker)
     yf_patch.yf_history_strict(ticker, "5d")
     assert {k: v for k, v in seen.items() if k in ("period", "start")} == expected
+
+
+# --- Tagesänderung: previous_close fehlt bei Futures ---------------------------
+
+
+def _live_price(monkeypatch, ticker, quote):
+    """get_stock_price ohne Cache und Datenbank; fehlende Felder sind None wie bei yfinance."""
+    monkeypatch.setattr(price_service.cache, "get", lambda key: None)
+    monkeypatch.setattr(price_service.cache, "set", lambda *args, **kwargs: None)
+    monkeypatch.setattr(cache_service, "get_cached_price_sync", lambda *args, **kwargs: None)
+    monkeypatch.setattr(price_service, "yf_fast_info", lambda t, fields: {f: quote.get(f) for f in fields})
+    return price_service.get_stock_price(ticker)
+
+
+def test_future_change_uses_the_daily_previous_close(monkeypatch):
+    quote = {"last_price": 80.87, "regular_market_previous_close": 76.36, "currency": "USD"}
+    assert _live_price(monkeypatch, "CL=F", quote) == {"price": 80.87, "currency": "USD", "change_pct": 5.91}
+
+
+def test_stock_change_keeps_previous_close(monkeypatch):
+    quote = {"last_price": 110.0, "previous_close": 100.0, "regular_market_previous_close": 50.0, "currency": "USD"}
+    assert _live_price(monkeypatch, "SPY", quote)["change_pct"] == 10.0
+
+
+@pytest.mark.parametrize("previous", [None, 0, float("nan")])
+def test_missing_previous_close_is_no_change_not_zero(monkeypatch, previous):
+    quote = {"last_price": 80.87, "regular_market_previous_close": previous, "currency": "USD"}
+    assert _live_price(monkeypatch, "CL=F", quote)["change_pct"] is None

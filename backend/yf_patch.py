@@ -140,7 +140,7 @@ _SHORT_PERIOD = "5d"
 _SHORT_PERIOD_CALENDAR_DAYS = 7  # fuenf Handelstage
 
 
-def _is_future(symbol: str) -> bool:
+def is_future(symbol: str) -> bool:
     return symbol.upper().endswith(_FUTURES_SUFFIX)
 
 
@@ -175,10 +175,10 @@ def yf_download(tickers: str | Iterable[str], **kwargs):
         return _empty_download(candidates, kwargs)
     kwargs.setdefault("progress", False)
     kwargs["threads"] = False
-    futures = [s for s in symbols if _is_future(s)]
+    futures = [s for s in symbols if is_future(s)]
     if not futures or kwargs.get("period") != _SHORT_PERIOD:
         return yf.download(symbols, **kwargs)
-    others = [s for s in symbols if not _is_future(s)]
+    others = [s for s in symbols if not is_future(s)]
     if not others:
         return yf.download(futures, **_futures_window(kwargs))
     # Mit Ticker-Ebene, sonst truegen zwei Einzelsymbole dieselben Spaltennamen.
@@ -286,7 +286,7 @@ def yf_history_strict(ticker: str, period: str, timeout: float = 10) -> pd.DataF
     with _ticker_locked():
         try:
             window = {"period": period}
-            if _is_future(ticker):
+            if is_future(ticker):
                 window = _futures_window(window)
             return yf.Ticker(ticker).history(**window, timeout=timeout, raise_errors=True)
         except YFPricesMissingError as exc:

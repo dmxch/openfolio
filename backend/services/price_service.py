@@ -1,8 +1,9 @@
 import asyncio
 import logging
+import math
 import time
 
-from yf_patch import yf_download, yf_fast_info
+from yf_patch import is_future, yf_download, yf_fast_info
 
 from config import settings
 from constants.currencies import is_pence, may_quote_in_pence
@@ -29,6 +30,13 @@ def _db_fallback_entry(row: dict) -> dict:
     Worker-Zeiten für jeden Titel 0,00 %.
     """
     return {"price": row["price"], "currency": row["currency"], "change_pct": None}
+
+
+def _change_pct(last: float, previous: float | None) -> float | None:
+    """Tagesaenderung in Prozent, None ohne Vortageskurs (eine 0 saehe echt aus)."""
+    if not previous or not math.isfinite(previous):
+        return None
+    return round(float((last - previous) / previous * 100), 2)
 
 
 def get_stock_price(ticker: str, allow_live_fetch: bool = True) -> dict | None:
@@ -60,8 +68,11 @@ def get_stock_price(ticker: str, allow_live_fetch: bool = True) -> dict | None:
         # yf.Ticker() laeuft am Lock vorbei auf den globalen YfData-Singleton.
         # yf_fast_info liest die Felder, solange das Lock gehalten ist:
         # fast_info laedt jedes Feld erst beim Zugriff.
-        fi = yf_fast_info(ticker, ("last_price", "previous_close", "currency"))
-        last_price, previous_close, currency = fi["last_price"], fi["previous_close"], fi["currency"]
+        # Futures: yfinance liest previous_close aus Stundenkursen mit period="5d",
+        # das Yahoo fuer sie nicht mehr liefert. Der andere Wert kommt aus Tageskursen.
+        previous_field = "regular_market_previous_close" if is_future(ticker) else "previous_close"
+        fi = yf_fast_info(ticker, ("last_price", previous_field, "currency"))
+        last_price, previous_close, currency = fi["last_price"], fi[previous_field], fi["currency"]
         if not currency and may_quote_in_pence(ticker):
             # Pence oder Pfund ist offen. Der Schlüssel price:<Ticker> gilt für alle
             # Nutzer: lieber der Rückfall unten als ein 100-fach zu hoher Kurs.
@@ -71,8 +82,7 @@ def get_stock_price(ticker: str, allow_live_fetch: bool = True) -> dict | None:
         result = {
             "price": round(float(last_price) / divisor, 4),
             "currency": "GBP" if is_pence(currency) else (currency or "USD"),
-            "change_pct": round(float((last_price - previous_close) / previous_close * 100), 2)
-            if previous_close else 0,
+            "change_pct": _change_pct(last_price, previous_close),
         }
         cache.set(cache_key, result)
         return result
