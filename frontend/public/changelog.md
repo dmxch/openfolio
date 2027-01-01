@@ -7,6 +7,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.73.3] — 2027-01-01
+
 ### Behoben
 
 - **Gold- und Silberkurs:** Die Kurse der Futures (`GC=F`, `SI=F`) werden wieder laufend aktualisiert, ebenso andere Futures in Depot und Watchlist. Yahoo liefert für Futures den Zeitraum von fünf Tagen nicht mehr. OpenFolio fragt sie jetzt mit einem Startdatum ab.
