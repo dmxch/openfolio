@@ -41,6 +41,7 @@ import threading
 import warnings
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from typing import Any
 
 # NICHT auf CRITICAL: yfinance 1.x meldet Rate-Limits, Session-Fallbacks und
@@ -130,6 +131,28 @@ def _empty_download(candidates: list, kwargs: dict[str, Any]) -> pd.DataFrame:
     return data
 
 
+# Yahoo fuehrt fuer Futures (GC=F, SI=F, …) den Zeitraum «5d» nicht mehr
+# (validRanges beginnt bei «1mo»). Die Antwort ist Status 200 ohne Kurse, yfinance
+# meldet das als «possibly delisted». Ein Startdatum funktioniert. «1mo» waere
+# falsch: ein bis zu einem Monat alter Kurs gaelte dann als aktuell.
+_FUTURES_SUFFIX = "=F"
+_SHORT_PERIOD = "5d"
+_SHORT_PERIOD_CALENDAR_DAYS = 7  # fuenf Handelstage
+
+
+def _is_future(symbol: str) -> bool:
+    return symbol.upper().endswith(_FUTURES_SUFFIX)
+
+
+def _futures_window(kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Ersetzt ``period="5d"`` durch ein Startdatum, andere Zeitraeume bleiben."""
+    if kwargs.get("period") != _SHORT_PERIOD:
+        return kwargs
+    window = {k: v for k, v in kwargs.items() if k != "period"}
+    window["start"] = (date.today() - timedelta(days=_SHORT_PERIOD_CALENDAR_DAYS)).isoformat()
+    return window
+
+
 def yf_download(tickers: str | Iterable[str], **kwargs):
     """Thread-safe wrapper for yf.download().
 
@@ -142,6 +165,9 @@ def yf_download(tickers: str | Iterable[str], **kwargs):
     (siehe ``_valid_symbols``); yfinance bekommt immer eine Liste. Bleibt kein
     Symbol uebrig, wird Yahoo nicht gefragt. Zurueck kommt dann ein leerer
     DataFrame wie fuer ein Symbol ohne Kurse (siehe ``_empty_download``).
+
+    Futures laufen bei ``period="5d"`` in einem eigenen Abruf mit Startdatum
+    (siehe ``_futures_window``); das Ergebnis ist trotzdem ein Frame.
     """
     candidates = [tickers] if isinstance(tickers, str) else list(tickers)
     symbols = _valid_symbols(candidates, "yf_download")
@@ -149,7 +175,17 @@ def yf_download(tickers: str | Iterable[str], **kwargs):
         return _empty_download(candidates, kwargs)
     kwargs.setdefault("progress", False)
     kwargs["threads"] = False
-    return yf.download(symbols, **kwargs)
+    futures = [s for s in symbols if _is_future(s)]
+    if not futures or kwargs.get("period") != _SHORT_PERIOD:
+        return yf.download(symbols, **kwargs)
+    others = [s for s in symbols if not _is_future(s)]
+    if not others:
+        return yf.download(futures, **_futures_window(kwargs))
+    # Mit Ticker-Ebene, sonst truegen zwei Einzelsymbole dieselben Spaltennamen.
+    kwargs["multi_level_index"] = True
+    return pd.concat(
+        [yf.download(others, **kwargs), yf.download(futures, **_futures_window(kwargs))], axis=1
+    ).sort_index()
 
 
 # yf.Ticker-Zugriffe (.info/.fast_info/.calendar) teilen YfData._instances
@@ -249,7 +285,10 @@ def yf_history_strict(ticker: str, period: str, timeout: float = 10) -> pd.DataF
     _require_symbol(ticker)
     with _ticker_locked():
         try:
-            return yf.Ticker(ticker).history(period=period, timeout=timeout, raise_errors=True)
+            window = {"period": period}
+            if _is_future(ticker):
+                window = _futures_window(window)
+            return yf.Ticker(ticker).history(**window, timeout=timeout, raise_errors=True)
         except YFPricesMissingError as exc:
             # yfinance nutzt dieselbe Ausnahme fuer Fehlerantworten von Yahoo und
             # haengt dann «Yahoo status_code» oder «Yahoo error» an. «No data found»
